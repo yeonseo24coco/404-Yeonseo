@@ -107,6 +107,38 @@ def test_list_and_htmx_partial(auth_client):
     assert "기록이 없습니다" in empty.text
 
 
+def test_markdown_preview_renders_without_saving(auth_client):
+    res = auth_client.post(
+        "/entries/preview",
+        data={
+            "title": "미리보기 제목",
+            "solution": "**굵게**\n\n```python\nprint('hi')\n```",
+            "error_message": "<b>raw</b> error",
+            "links": "문서 | https://docs.example.com\njavascript:alert(1)",
+        },
+        headers={"HX-Request": "true"},
+    )
+    assert res.status_code == 200
+    html = res.text
+    assert "<html" not in html and "아직 저장 안 됨" in html
+    assert "<strong>굵게</strong>" in html
+    assert '<span class="nb">print</span>' in html
+    assert "&lt;b&gt;raw&lt;/b&gt; error" in html  # 오류 메시지는 글자 그대로
+    assert 'href="https://docs.example.com"' in html
+    assert "javascript:" not in html.split("링크로 읽을 수 없는 줄")[0]
+    assert auth_client.get("/api/entries").json()["total"] == 0
+
+
+def test_markdown_preview_empty_and_requires_login(auth_client, client):
+    assert "아직 내용이 없어요" in auth_client.post("/entries/preview", data={"title": "x"}).text
+    auth_client.cookies.clear()
+    assert auth_client.post("/entries/preview", data={}, follow_redirects=False).status_code == 303
+
+
+def test_form_has_preview_button(auth_client):
+    assert 'hx-post="/entries/preview"' in auth_client.get("/entries/new").text
+
+
 def test_htmx_request_without_login_gets_hx_redirect(client):
     res = client.get("/", headers={"HX-Request": "true"}, follow_redirects=False)
     assert res.headers.get("HX-Redirect", "").startswith("/login")

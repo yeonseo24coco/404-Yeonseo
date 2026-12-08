@@ -98,8 +98,13 @@
     <label>참고 링크 <span class="hint">한 줄에 하나: URL 또는 제목 | URL</span>
       <textarea name="links" rows="3" class="mono" placeholder="Stack Overflow 답변 | https://stackoverflow.com/a/12345">{{ form.links }}</textarea>
     </label>
+    <div class="preview-panel" id="md-preview" aria-live="polite"></div>
     <div class="actions">
       <button type="submit" class="button primary">저장</button>
+      <button type="button" class="button"
+              hx-post="/entries/preview" hx-target="#md-preview" hx-swap="innerHTML show:#md-preview:top"
+              hx-include="[name=title],[name=symptom],[name=error_message],[name=environment],[name=cause],[name=solution],[name=links]"
+              hx-encoding="application/x-www-form-urlencoded">미리보기</button>
       <a class="button ghost" href="{% if entry_id %}/entries/{{ entry_id }}{% else %}/{% endif %}">취소</a>
     </div>
   </form>

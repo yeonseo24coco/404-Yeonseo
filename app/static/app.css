@@ -289,6 +289,15 @@ pre.error-message { white-space: pre-wrap; word-break: break-all; background: va
 .gallery img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; border: 1px solid var(--border); display: block; transition: transform .15s; }
 .gallery a:hover img { transform: scale(1.02); }
 
+/* ---------- markdown preview (form) ---------- */
+.preview-panel:empty { display: none; }
+.preview-panel {
+  border: 2px dashed var(--accent); border-radius: 16px; padding: 1.2rem 1.4rem;
+  background: var(--surface-2);
+}
+.preview-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: .6rem; }
+.preview-head .eyebrow { margin: 0; }
+
 /* ---------- related entries (detail page) ---------- */
 .related { margin-top: 2rem; }
 .related-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }

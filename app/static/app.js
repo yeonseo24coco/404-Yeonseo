@@ -171,4 +171,11 @@
   }
 
   document.querySelectorAll("[data-image-form]").forEach(initImageForm);
+
+  // ---- markdown preview: close button ----
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest("[data-preview-close]")) return;
+    var panel = document.getElementById("md-preview");
+    if (panel) panel.textContent = "";
+  });
 })();

@@ -215,6 +215,18 @@ async def edit_entry_submit(request: Request, entry_id: int, db: Session = Depen
     return RedirectResponse(f"/entries/{entry.id}", status_code=status.HTTP_303_SEE_OTHER)
 
 
+@router.post("/entries/preview", response_class=HTMLResponse)
+async def preview_entry(request: Request):
+    """작성 폼 미리보기(HTMX). 저장하지 않고 상세 화면처럼 Markdown을 렌더링한다."""
+    raw = await request.form()
+    form = {f: str(raw.get(f, "")) for f in ENTRY_FIELDS}
+    links, bad_links = parse_links_text(str(raw.get("links", "")))
+    links = [l for l in links if l["url"].lower().startswith(("http://", "https://"))]
+    return templates.TemplateResponse(
+        request, "_preview.html", {"form": form, "links": links, "bad_links": bad_links}
+    )
+
+
 @router.get("/attachments/{attachment_id}")
 def get_attachment(attachment_id: int, db: Session = Depends(get_db)):
     """첨부 이미지(로그인한 사람만). 저장할 때 검사한 형식으로만 내보낸다."""

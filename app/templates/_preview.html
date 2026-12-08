@@ -1,0 +1,24 @@
+{# 작성 폼의 미리보기: 상세 화면과 같은 방식으로 보여 준다(저장하지 않음) #}
+<div class="preview-head">
+  <span class="eyebrow">미리보기 · 아직 저장 안 됨</span>
+  <button type="button" class="button ghost" data-preview-close>닫기</button>
+</div>
+<div class="detail">
+  <h1>{{ form.title or "(제목 없음)" }}</h1>
+  {% if form.symptom %}<section><h2>증상</h2><div class="md">{{ form.symptom | markdown }}</div></section>{% endif %}
+  {% if form.error_message %}<section><h2>오류 메시지</h2><pre class="error-message">{{ form.error_message }}</pre></section>{% endif %}
+  {% if form.environment %}<section><h2>환경</h2><div class="md">{{ form.environment | markdown }}</div></section>{% endif %}
+  {% if form.cause %}<section><h2>원인</h2><div class="md">{{ form.cause | markdown }}</div></section>{% endif %}
+  {% if form.solution %}<section><h2>해결</h2><div class="md">{{ form.solution | markdown }}</div></section>{% endif %}
+  {% if links %}
+  <section><h2>참고 링크</h2>
+    <ul class="links">
+      {% for link in links %}<li><a href="{{ link.url }}" target="_blank" rel="noopener noreferrer">{{ link.title or link.url }}</a></li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  {% if bad_links %}<p class="error">링크로 읽을 수 없는 줄: {{ bad_links | join(", ") }}</p>{% endif %}
+  {% if not (form.symptom or form.error_message or form.environment or form.cause or form.solution or links) %}
+  <p class="muted">아직 내용이 없어요. 칸을 채우고 다시 미리보기를 눌러 보세요.</p>
+  {% endif %}
+</div>
