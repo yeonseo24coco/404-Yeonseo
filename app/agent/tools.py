@@ -1,6 +1,7 @@
 """디버니가 쓰는 도구. 서버가 실행하고, 결과는 짧은 텍스트로 돌려준다.
 
 - 읽기 도구: search_entries, get_entry, find_related, list_tags_projects
+- 바깥 지식: search_stackoverflow, get_stackoverflow_answers (Stack Exchange API, 내 기록에 없을 때만)
 - 쓰기 대신 초안: draft_entry 는 DB에 기록을 만들지 않고 '대기 중인 초안'만 만든다.
   실제 저장은 사용자가 패널의 [저장] 버튼을 눌렀을 때 서버가 한다(확인 게이트).
 """
@@ -15,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.agent.images import conversation_images
 from app.agent.masking import mask_secrets
+from app.agent import stackoverflow as so
 from app.agent.models import AgentDraft
 from app.models import FIELD_LABELS
 from app.schemas import EntryIn
@@ -74,6 +76,23 @@ TOOLS: list[dict] = [
         [],
     ),
     _tool(
+        "search_stackoverflow",
+        "Stack Overflow에서 비슷한 질문을 찾는다(외부 사이트). 내 기록(search_entries)에서 못 찾았을 때만 쓴다. "
+        "query는 영어 예외 이름이나 오류 문구 핵심 3~8단어(예: 'Invalid bound statement not found mybatis'). "
+        "프로젝트 이름·경로·사용자 이름·비밀값은 넣지 않는다. 결과가 없으면 더 짧게 바꿔 1번만 다시 찾는다.",
+        {
+            "query": {"type": "string", "description": "영어 검색어"},
+            "tag": {"type": "string", "description": "Stack Overflow 태그 하나로 거르기(예: 'spring-boot', 'mybatis'). 보통 비운다"},
+        },
+        ["query"],
+    ),
+    _tool(
+        "get_stackoverflow_answers",
+        "Stack Overflow 질문 하나의 내용과 답변(채택 답변 먼저, 최대 2개)을 읽는다. 답할 때 링크와 작성자를 밝힌다.",
+        {"question_id": {"type": "integer"}},
+        ["question_id"],
+    ),
+    _tool(
         "draft_entry",
         "새 트러블슈팅 기록의 '초안'을 만들어 사용자 화면에 카드로 보여 준다. 이 도구는 저장하지 않는다. "
         "사용자가 카드의 [저장] 버튼을 눌러야 저장된다. 호출한 뒤에는 '초안을 만들었으니 확인 후 저장해 달라'고만 말하고, "
@@ -112,6 +131,14 @@ TOOLS: list[dict] = [
     ),
 ]
 TOOL_NAMES = {t["name"] for t in TOOLS}
+STACKOVERFLOW_TOOLS = {"search_stackoverflow", "get_stackoverflow_answers"}
+
+
+def tools_for(settings) -> list[dict]:
+    """설정에서 Stack Overflow 검색을 끄면 그 도구를 빼고 보낸다."""
+    if settings.agent_stackoverflow:
+        return TOOLS
+    return [t for t in TOOLS if t["name"] not in STACKOVERFLOW_TOOLS]
 
 
 # ---------- 입력 검증 ----------
@@ -228,6 +255,53 @@ def draft_view(draft: AgentDraft) -> dict:
     }
 
 
+class _SoSearchIn(BaseModel):
+    query: str = Field(min_length=2, max_length=200)
+    tag: str | None = Field(default=None, max_length=35)
+
+
+class _SoQuestionIn(BaseModel):
+    question_id: int = Field(gt=0)
+
+
+def _so_search(args: dict) -> ToolOutcome:
+    p = _SoSearchIn(**args)
+    query = mask_secrets(p.query).text  # 바깥으로 나가는 검색어도 한 번 더 가린다
+    try:
+        questions, quota = so.search(query, (p.tag or "").strip() or None)
+    except so.StackOverflowError as exc:
+        return ToolOutcome(str(exc), is_error=True, ui={"kind": "tool", "label": f"Stack Overflow 검색 실패: {exc}"})
+    label = f"Stack Overflow 검색: “{query}” · {len(questions)}건"
+    if not questions:
+        return ToolOutcome(f"Stack Overflow에서 '{query}' 결과가 없습니다.", ui={"kind": "tool", "label": label})
+    lines = [f"Stack Overflow 검색 결과 {len(questions)}건(답변 있는 질문만):"]
+    for q in questions:
+        mark = "채택 답변 있음" if q.accepted else f"답변 {q.answer_count}개"
+        lines.append(f"- [SO {q.id}] {q.title} (점수 {q.score}, {mark}, 태그: {', '.join(q.tags[:5])}) {q.link}")
+    if quota is not None and quota < 30:
+        lines.append(f"(오늘 남은 Stack Overflow 검색 횟수: {quota})")
+    return ToolOutcome("\n".join(lines), ui={"kind": "tool", "label": label})
+
+
+def _so_answers(args: dict) -> ToolOutcome:
+    p = _SoQuestionIn(**args)
+    try:
+        data = so.answers(p.question_id)
+    except so.StackOverflowError as exc:
+        return ToolOutcome(str(exc), is_error=True)
+    lines = [
+        f"# {data['title']}", f"링크: {data['link']} (라이선스: {data['license']}, 인용 시 링크·작성자 표기)",
+        "## 질문(일부)", data["question"],
+    ]
+    if not data["answers"]:
+        lines.append("(답변이 없습니다)")
+    for a in data["answers"]:
+        head = "채택된 답변" if a["accepted"] else "답변"
+        lines += [f"## {head} · 점수 {a['score']} · 작성자 {a['author']} · {a['link']}", a["text"]]
+    return ToolOutcome("\n".join(lines),
+                       ui={"kind": "tool", "label": f"Stack Overflow 답변 읽는 중: {data['title'][:50]}"})
+
+
 def _draft(db: Session, args: dict, conversation_id: int) -> ToolOutcome:
     args = dict(args)
     attach = args.pop("attach_screenshots", True)
@@ -266,6 +340,10 @@ def run_tool(db: Session, name: str, args, conversation_id: int) -> ToolOutcome:
             return _related(db, args)
         if name == "list_tags_projects":
             return _tags_projects(db, args)
+        if name == "search_stackoverflow":
+            return _so_search(args)
+        if name == "get_stackoverflow_answers":
+            return _so_answers(args)
         return _draft(db, args, conversation_id)
     except ValidationError as exc:
         first = exc.errors()[0]

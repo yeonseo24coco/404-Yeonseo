@@ -15,7 +15,7 @@ from app.agent.images import expand_content, placeholder
 from app.agent.masking import mask_secrets
 from app.agent.models import AgentConversation, AgentImage, AgentMessage
 from app.agent.prompts import SYSTEM_PROMPT
-from app.agent.tools import TOOLS, run_tool
+from app.agent.tools import run_tool, tools_for
 from app.agent.usage import TokenUsage, record_usage, spent_today
 from app.config import Settings
 from app.markdown_render import render_markdown
@@ -94,7 +94,7 @@ def run_turn(
             model=settings.agent_model,
             max_tokens=settings.agent_max_tokens,
             system=SYSTEM_PROMPT,
-            tools=TOOLS,
+            tools=tools_for(settings),
             messages=_api_messages(db, conv),
             cache_control={"type": "ephemeral"},  # 시스템·도구·지난 대화를 캐시해 반복 비용을 줄인다
             output_config={"effort": settings.agent_effort},

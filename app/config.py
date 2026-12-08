@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     agent_daily_budget_usd: float = 1.0  # 하루(한국 시간) 예상 비용 한도. 넘으면 그날은 채팅 차단
     agent_max_tool_rounds: int = 8  # 질문 하나에 도구를 부르는 최대 횟수
     agent_max_tokens: int = 16000
+    # 디버니의 Stack Overflow 검색(Stack Exchange API, 무료). 키 없이 하루 300회, 키가 있으면 1만 회
+    agent_stackoverflow: bool = True
+    stackexchange_key: str = ""  # stackapps.com 에서 무료 발급(선택). 비밀값은 아님
 
 
 @lru_cache

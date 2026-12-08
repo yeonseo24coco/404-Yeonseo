@@ -154,7 +154,8 @@ def test_search_then_answer(auth_client, fake, db):
     assert first["output_config"] == {"effort": "medium"}
     assert "temperature" not in first and "top_p" not in first
     assert {t["name"] for t in first["tools"]} == {
-        "search_entries", "get_entry", "find_related", "list_tags_projects", "draft_entry"
+        "search_entries", "get_entry", "find_related", "list_tags_projects", "draft_entry",
+        "search_stackoverflow", "get_stackoverflow_answers",
     }
     assert all(t["eager_input_streaming"] for t in first["tools"])
     last = second["messages"][-1]
