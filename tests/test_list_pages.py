@@ -60,6 +60,19 @@ def test_htmx_search_on_all_page_returns_partial(auth_client):
     assert 'hx-get="/entries"' in full and 'action="/entries"' in full
 
 
+def test_debunny_peeks_on_home_and_reacts_to_search(auth_client):
+    assert "첫 기록을 남겨 볼까?" in auth_client.get("/").text  # 기록이 없을 때
+    _seed(auth_client, 2)
+    home = auth_client.get("/").text
+    assert 'id="peek"' in home and "오늘은 어떤 오류야?" in home
+    part = auth_client.get("/", params={"q": "01"}, headers={"HX-Request": "true"}).text
+    assert 'id="peek" hx-swap-oob="true"' in part and "찾았다! 1건이야" in part
+    none = auth_client.get("/", params={"q": "없는말"}, headers={"HX-Request": "true"}).text
+    assert "음… 기록이 없어" in none
+    assert 'id="peek"' not in auth_client.get("/entries").text  # 전체 기록 페이지에는 없음
+    assert 'id="peek"' not in auth_client.get("/entries", headers={"HX-Request": "true"}).text
+
+
 def test_tag_and_project_links_go_to_full_list(auth_client):
     auth_client.post("/api/entries", json={"title": "a", "tags": ["docker"], "project": "Blog"})
     html = auth_client.get("/").text

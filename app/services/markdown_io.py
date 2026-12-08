@@ -35,19 +35,13 @@ from pathlib import Path
 import yaml
 from sqlalchemy import select
 
-from app.models import Entry
+from app.models import FIELD_LABELS, TEXT_FIELDS, Entry
 from app.services.attachments import file_path as attachment_file_path
 from app.services.links import parse_link_line
 from app.templating import KST
 
 # 내보낼 때 쓰는 섹션 제목(순서대로)
-SECTION_TITLES = {
-    "symptom": "증상",
-    "error_message": "오류 메시지",
-    "environment": "환경",
-    "cause": "원인",
-    "solution": "해결",
-}
+SECTION_TITLES = {f: FIELD_LABELS[f] for f in TEXT_FIELDS}
 LINKS_TITLE = "참고 링크"
 IMAGES_TITLE = "에러 화면"
 
@@ -61,6 +55,15 @@ SECTION_ALIASES = {
     "environment": ["환경", "버전", "실행환경", "개발환경", "environment", "env", "versions"],
     "cause": ["원인", "이유", "cause", "rootcause", "reason"],
     "solution": ["해결", "해결방법", "해결책", "조치", "방법", "solution", "fix", "resolution", "howtofix"],
+    "attempts": [
+        "시도한것", "시도", "시도한방법", "가설", "가설과검증", "확인한것", "디버깅", "해결과정", "과정", "트러블슈팅과정",
+        "attempts", "tried", "whatitried", "hypothesis", "investigation", "debugging",
+    ],
+    "prevention": ["재발방지", "재발방지대책", "예방", "방지책", "후속조치", "prevention", "followup", "actionitems"],
+    "lessons": [
+        "배운점", "배운것", "교훈", "느낀점", "회고", "알게된점", "learned", "lessons", "lessonslearned", "takeaways",
+    ],
+    "my_role": ["내역할", "역할", "담당", "기여", "myrole", "role", "contribution"],
     "links": ["참고링크", "참고", "링크", "출처", "참고자료", "references", "reference", "links", "refs", "sources"],
     # 이미지 섹션은 가져오지 않는다(파일은 웹 화면에서 다시 첨부)
     "images": ["에러화면", "첨부", "첨부이미지", "이미지", "스크린샷", "images", "screenshots", "attachments"],
@@ -167,6 +170,10 @@ class ParsedEntry:
     environment: str = ""
     cause: str = ""
     solution: str = ""
+    attempts: str = ""
+    prevention: str = ""
+    lessons: str = ""
+    my_role: str = ""
     status: str | None = None
     visibility: str = "private"
     tags: list[str] = field(default_factory=list)
@@ -182,11 +189,7 @@ class ParsedEntry:
         payload = {
             "title": self.title[:200],
             "project": self.project.strip()[:100],
-            "symptom": self.symptom.strip(),
-            "error_message": self.error_message.strip(),
-            "environment": self.environment.strip(),
-            "cause": self.cause.strip(),
-            "solution": self.solution.strip(),
+            **{f: getattr(self, f).strip() for f in TEXT_FIELDS},
             "status": status,
             "visibility": self.visibility if self.visibility in ("private", "public") else "private",
             "tags": self.tags,
@@ -338,6 +341,10 @@ def parse_markdown(text: str, fallback_title: str, fallback_created: datetime | 
         environment=joined(sections["environment"]),
         cause=joined(sections["cause"]),
         solution=joined(sections["solution"]),
+        attempts=joined(sections["attempts"]),
+        prevention=joined(sections["prevention"]),
+        lessons=joined(sections["lessons"]),
+        my_role=joined(sections["my_role"]),
         status=str(meta.get("status")) if meta.get("status") else None,
         visibility=str(meta.get("visibility") or "private"),
         tags=tags,

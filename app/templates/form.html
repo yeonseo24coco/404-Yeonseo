@@ -76,12 +76,30 @@
     <label>환경
       <textarea name="environment" rows="2" placeholder="OS, 언어·프레임워크 버전 등">{{ form.environment }}</textarea>
     </label>
+    <label>시도한 것 <span class="hint">세운 가설과 확인한 순서, 실패한 시도도 함께</span>
+      <textarea name="attempts" rows="3" placeholder="예: 포트 문제? → netstat 확인, 아님 → 컨테이너 꺼짐? → docker ps, 맞음">{{ form.attempts }}</textarea>
+    </label>
     <label>원인
       <textarea name="cause" rows="3">{{ form.cause }}</textarea>
     </label>
     <label>해결
       <textarea name="solution" rows="5" placeholder="해결 방법, 실행한 명령">{{ form.solution }}</textarea>
     </label>
+
+    <details class="reflect" {% if form.prevention or form.lessons or form.my_role %}open{% endif %}>
+      <summary>회고 <span class="hint">재발 방지 · 배운 점 · 내 역할 (선택)</span></summary>
+      <div class="stack">
+        <label>재발 방지 <span class="hint">다시 안 생기게 바꾼 것: 규칙, 테스트, 설정, 모니터링</span>
+          <textarea name="prevention" rows="2" placeholder="예: 엔티티를 바꿀 때 ALTER SQL을 같이 공유하기로 함">{{ form.prevention }}</textarea>
+        </label>
+        <label>배운 점
+          <textarea name="lessons" rows="2" placeholder="예: 프레임워크 기본 동작을 알아야 원인이 보인다">{{ form.lessons }}</textarea>
+        </label>
+        <label>내 역할 <span class="hint">팀 프로젝트에서 내가 한 부분</span>
+          <textarea name="my_role" rows="2" placeholder="예: 원인 특정과 서버 설정은 내가, axios 수정은 팀원이">{{ form.my_role }}</textarea>
+        </label>
+      </div>
+    </details>
     <div class="field">
       <label for="images-input">에러 화면 이미지 <span class="hint">png·jpg·gif·webp, 장당 5MB, 최대 {{ max_images }}장</span></label>
       {% if attachments %}
@@ -113,7 +131,7 @@
       <button type="submit" class="button primary">저장</button>
       <button type="button" class="button"
               hx-post="/entries/preview" hx-target="#md-preview" hx-swap="innerHTML show:#md-preview:top"
-              hx-include="[name=title],[name=symptom],[name=error_message],[name=environment],[name=cause],[name=solution],[name=links]"
+              hx-include="[name=title],[name=project],[name=symptom],[name=error_message],[name=environment],[name=attempts],[name=cause],[name=solution],[name=prevention],[name=lessons],[name=my_role],[name=links]"
               hx-encoding="application/x-www-form-urlencoded">미리보기</button>
       <a class="button ghost" href="{% if entry_id %}/entries/{{ entry_id }}{% else %}/{% endif %}">취소</a>
     </div>

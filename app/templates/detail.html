@@ -20,9 +20,17 @@
   {% if entry.symptom %}<section><h2>증상</h2><div class="md">{{ entry.symptom | markdown }}</div></section>{% endif %}
   {% if entry.error_message %}<section><h2>오류 메시지</h2><pre class="error-message">{{ entry.error_message }}</pre></section>{% endif %}
   {% if entry.environment %}<section><h2>환경</h2><div class="md">{{ entry.environment | markdown }}</div></section>{% endif %}
+  {% if entry.attempts %}<section><h2>시도한 것</h2><div class="md">{{ entry.attempts | markdown }}</div></section>{% endif %}
   {% if entry.cause %}<section><h2>원인</h2><div class="md">{{ entry.cause | markdown }}</div></section>{% endif %}
   {% if entry.solution %}<section><h2>해결</h2><div class="md">{{ entry.solution | markdown }}</div></section>
   {% elif entry.status == 'unresolved' %}<section><h2>해결</h2><p class="muted">아직 해결 내용이 없습니다. <a href="/entries/{{ entry.id }}/edit">추가하기</a></p></section>{% endif %}
+  {% if entry.prevention or entry.lessons or entry.my_role %}
+  <div class="reflect-view">
+    {% if entry.prevention %}<section><h2>재발 방지</h2><div class="md">{{ entry.prevention | markdown }}</div></section>{% endif %}
+    {% if entry.lessons %}<section><h2>배운 점</h2><div class="md">{{ entry.lessons | markdown }}</div></section>{% endif %}
+    {% if entry.my_role %}<section><h2>내 역할</h2><div class="md">{{ entry.my_role | markdown }}</div></section>{% endif %}
+  </div>
+  {% endif %}
   {% if entry.attachments %}
   <section><h2>에러 화면</h2>
     <ul class="gallery">

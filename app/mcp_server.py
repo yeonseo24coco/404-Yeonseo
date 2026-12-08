@@ -18,15 +18,11 @@ from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.models import FIELD_LABELS, TEXT_FIELDS
+
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 logging.getLogger("httpx").setLevel(logging.WARNING)  # 요청마다 찍히는 INFO 로그는 끈다
-FIELD_TITLES = {
-    "symptom": "증상",
-    "error_message": "오류 메시지",
-    "environment": "환경",
-    "cause": "원인",
-    "solution": "해결",
-}
+FIELD_TITLES = dict(FIELD_LABELS)  # 증상 → 오류 메시지 → 환경 → 시도한 것 → 원인 → 해결 → 재발 방지 → 배운 점 → 내 역할
 STATUS_LABELS = {"resolved": "해결", "unresolved": "미해결"}
 
 
@@ -178,6 +174,10 @@ def create_entry_impl(
     links: list[dict] | None = None,
     status: str | None = None,
     project: str = "",
+    attempts: str = "",
+    prevention: str = "",
+    lessons: str = "",
+    my_role: str = "",
 ) -> str:
     payload = {
         "title": title,
@@ -187,6 +187,10 @@ def create_entry_impl(
         "environment": environment,
         "cause": cause,
         "solution": solution,
+        "attempts": attempts,
+        "prevention": prevention,
+        "lessons": lessons,
+        "my_role": my_role,
         "tags": tags or [],
         "links": links or [],
         "status": status or ("resolved" if solution.strip() else "unresolved"),
@@ -207,7 +211,7 @@ def add_solution_impl(
         return f"{old}\n\n{new}" if old else new
 
     payload = {
-        key: e[key] for key in ("title", "project", "symptom", "error_message", "environment", "visibility")
+        key: e.get(key, "") for key in ("title", "project", "visibility", *TEXT_FIELDS)
     } | {
         "cause": merged(e["cause"], cause),
         "solution": merged(e["solution"], solution),
@@ -294,15 +298,22 @@ def create_entry(
     links: list[dict] | None = None,
     status: Literal["resolved", "unresolved"] | None = None,
     project: str = "",
+    attempts: str = "",
+    prevention: str = "",
+    lessons: str = "",
+    my_role: str = "",
 ) -> str:
     """새 트러블슈팅 기록을 저장한다. 호출 전에 반드시 사용자에게 저장할 초안 전체를 보여 주고 명시적인 확인을 받는다.
     오류 메시지·환경에서 비밀번호, API 키, 토큰, 개인 경로 같은 민감정보는 지우거나 '***'로 가린다.
     title만 필수. project: 오류가 난 프로젝트 이름(보통 지금 작업 중인 저장소·폴더 이름, 예: '404-yeonseo').
+    attempts: 세운 가설과 확인한 순서(실패한 시도 포함), prevention: 재발을 막으려고 바꾼 것,
+    lessons: 배운 점, my_role: 팀 작업이면 사용자가 맡은 부분. 대화에 없는 내용은 지어내지 말고 비워 둔다.
     tags: 소문자 짧은 단어(예: ['docker', 'postgres']). links: [{'url': 'https://…', 'title': '…'}].
     status를 생략하면 solution이 있으면 resolved, 없으면 unresolved."""
     return _run(
         create_entry_impl, title, symptom=symptom, error_message=error_message, environment=environment,
         cause=cause, solution=solution, tags=tags, links=links, status=status, project=project,
+        attempts=attempts, prevention=prevention, lessons=lessons, my_role=my_role,
     )
 
 

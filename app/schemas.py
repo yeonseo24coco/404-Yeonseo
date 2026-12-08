@@ -36,6 +36,10 @@ class EntryIn(BaseModel):
     environment: str = ""
     cause: str = ""
     solution: str = ""
+    attempts: str = ""
+    prevention: str = ""
+    lessons: str = ""
+    my_role: str = ""
     status: Status = "unresolved"
     visibility: Visibility = "private"
     tags: list[str] = Field(default_factory=list)
@@ -79,6 +83,10 @@ class EntryOut(BaseModel):
     environment: str
     cause: str
     solution: str
+    attempts: str = ""
+    prevention: str = ""
+    lessons: str = ""
+    my_role: str = ""
     status: Status
     visibility: Visibility
     tags: list[str]

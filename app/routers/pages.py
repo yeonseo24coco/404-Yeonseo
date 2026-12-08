@@ -31,7 +31,10 @@ from app.templating import format_kst, templates
 
 router = APIRouter(dependencies=[Depends(require_page_user)])
 
-ENTRY_FIELDS = ("title", "project", "symptom", "error_message", "environment", "cause", "solution")
+ENTRY_FIELDS = (
+    "title", "project", "symptom", "error_message", "environment", "attempts",
+    "cause", "solution", "prevention", "lessons", "my_role",
+)
 
 
 def _parse_date(value: str | None) -> date | None:
@@ -105,8 +108,9 @@ def _list_response(request: Request, db: Session, mode: str):
         "all_tags": svc.list_tags(db),
         "all_projects": svc.list_projects(db),
     }
-    # HTMX 요청이면 결과 목록 조각만 돌려준다(실시간 검색).
-    template = "_results.html" if request.headers.get("hx-request") else "list.html"
+    # HTMX 요청이면 결과 목록 조각만 돌려준다(실시간 검색). 첫 화면이면 디버니 말풍선도 함께 바꾼다.
+    context["is_htmx"] = bool(request.headers.get("hx-request"))
+    template = "_results.html" if context["is_htmx"] else "list.html"
     return templates.TemplateResponse(request, template, context)
 
 

@@ -1,4 +1,5 @@
 {% set filtered = params.q or params.tags or params.project or params.status or params.date_from or params.date_to %}
+{% if is_htmx and mode == "home" %}{% with oob=True %}{% include "_peek.html" %}{% endwith %}{% endif %}
 <div class="section-head">
   <h2>{% if params.q %}검색 결과{% elif filtered %}필터 결과{% elif mode == "home" %}최근 기록{% else %}전체 기록{% endif %}</h2>
   <span class="count">{{ result.total }}건</span>

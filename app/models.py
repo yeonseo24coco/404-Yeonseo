@@ -18,19 +18,37 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 STATUSES = ("unresolved", "resolved")
 VISIBILITIES = ("private", "public")
 
-# 검색용 생성 컬럼(generated column). 실제 정의는 migrations/versions/0001_initial.py 와 같아야 한다.
+# 검색용 생성 컬럼(generated column). 실제 정의는 가장 최근 마이그레이션(0007)과 같아야 한다.
 # - search_text: 모든 칸을 이어 붙인 텍스트. pg_trgm GIN 인덱스로 한글·영어 부분 일치(ILIKE)를 빠르게 한다.
 # - search_tsv: 'simple' 설정의 tsvector. 제목(A) > 오류 메시지(B) > 나머지(C) 가중치로 랭킹 보조에 쓴다.
 SEARCH_TEXT_SQL = (
     "title || ' ' || project || ' ' || symptom || ' ' || error_message || ' ' || environment"
-    " || ' ' || cause || ' ' || solution"
+    " || ' ' || attempts || ' ' || cause || ' ' || solution || ' ' || prevention"
+    " || ' ' || lessons || ' ' || my_role"
 )
 SEARCH_TSV_SQL = (
     "setweight(to_tsvector('simple'::regconfig, title), 'A')"
     " || setweight(to_tsvector('simple'::regconfig, error_message), 'B')"
     " || setweight(to_tsvector('simple'::regconfig, symptom || ' ' || environment"
-    " || ' ' || cause || ' ' || solution), 'C')"
+    " || ' ' || attempts || ' ' || cause || ' ' || solution || ' ' || prevention || ' ' || lessons), 'C')"
 )
+
+# 기록의 글 칸(제목 제외). 화면·내보내기·디버니가 이 순서를 따른다.
+TEXT_FIELDS = (
+    "symptom", "error_message", "environment", "attempts",
+    "cause", "solution", "prevention", "lessons", "my_role",
+)
+FIELD_LABELS = {
+    "symptom": "증상",
+    "error_message": "오류 메시지",
+    "environment": "환경",
+    "attempts": "시도한 것",
+    "cause": "원인",
+    "solution": "해결",
+    "prevention": "재발 방지",
+    "lessons": "배운 점",
+    "my_role": "내 역할",
+}
 
 
 class Base(DeclarativeBase):
@@ -100,6 +118,11 @@ class Entry(Base):
     environment: Mapped[str] = mapped_column(Text, default="", server_default="")
     cause: Mapped[str] = mapped_column(Text, default="", server_default="")
     solution: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # 과정과 회고(0007): 어떻게 원인을 좁혔는지, 재발을 어떻게 막았는지, 배운 점, 팀에서 내 역할
+    attempts: Mapped[str] = mapped_column(Text, default="", server_default="")
+    prevention: Mapped[str] = mapped_column(Text, default="", server_default="")
+    lessons: Mapped[str] = mapped_column(Text, default="", server_default="")
+    my_role: Mapped[str] = mapped_column(Text, default="", server_default="")
     status: Mapped[str] = mapped_column(String(20), default="unresolved", server_default="unresolved")
     visibility: Mapped[str] = mapped_column(String(20), default="private", server_default="private")
     created_at: Mapped[datetime] = mapped_column(

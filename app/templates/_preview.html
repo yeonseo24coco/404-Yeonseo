@@ -9,8 +9,12 @@
   {% if form.symptom %}<section><h2>증상</h2><div class="md">{{ form.symptom | markdown }}</div></section>{% endif %}
   {% if form.error_message %}<section><h2>오류 메시지</h2><pre class="error-message">{{ form.error_message }}</pre></section>{% endif %}
   {% if form.environment %}<section><h2>환경</h2><div class="md">{{ form.environment | markdown }}</div></section>{% endif %}
+  {% if form.attempts %}<section><h2>시도한 것</h2><div class="md">{{ form.attempts | markdown }}</div></section>{% endif %}
   {% if form.cause %}<section><h2>원인</h2><div class="md">{{ form.cause | markdown }}</div></section>{% endif %}
   {% if form.solution %}<section><h2>해결</h2><div class="md">{{ form.solution | markdown }}</div></section>{% endif %}
+  {% if form.prevention %}<section><h2>재발 방지</h2><div class="md">{{ form.prevention | markdown }}</div></section>{% endif %}
+  {% if form.lessons %}<section><h2>배운 점</h2><div class="md">{{ form.lessons | markdown }}</div></section>{% endif %}
+  {% if form.my_role %}<section><h2>내 역할</h2><div class="md">{{ form.my_role | markdown }}</div></section>{% endif %}
   {% if links %}
   <section><h2>참고 링크</h2>
     <ul class="links">
@@ -19,7 +23,7 @@
   </section>
   {% endif %}
   {% if bad_links %}<p class="error">링크로 읽을 수 없는 줄: {{ bad_links | join(", ") }}</p>{% endif %}
-  {% if not (form.symptom or form.error_message or form.environment or form.cause or form.solution or links) %}
+  {% if not (form.symptom or form.error_message or form.environment or form.attempts or form.cause or form.solution or form.prevention or form.lessons or form.my_role or links) %}
   <p class="muted">아직 내용이 없어요. 칸을 채우고 다시 미리보기를 눌러 보세요.</p>
   {% endif %}
 </div>

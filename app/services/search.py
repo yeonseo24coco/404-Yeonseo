@@ -20,7 +20,9 @@ from app.models import Entry, Tag
 
 Sort = Literal["relevance", "updated", "created"]
 MAX_TERMS = 10
-SNIPPET_FIELDS = ("error_message", "symptom", "cause", "solution", "environment")
+SNIPPET_FIELDS = (
+    "error_message", "symptom", "attempts", "cause", "solution", "prevention", "lessons", "environment", "my_role",
+)
 
 
 @dataclass

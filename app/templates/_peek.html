@@ -1,0 +1,11 @@
+{# 첫 화면 검색 영역에서 고개를 내미는 디버니. HTMX 검색 때는 hx-swap-oob 로 말풍선만 바뀐다. #}
+{% set filtered = params.q or params.tags or params.project or params.status or params.date_from or params.date_to %}
+<div class="peek" id="peek"{% if oob %} hx-swap-oob="true"{% endif %} aria-hidden="true">
+  <div class="peek-bubble">
+    {% if result.total and filtered %}찾았다! {{ result.total }}건이야
+    {% elif filtered %}음… 기록이 없어
+    {% elif result.total %}오늘은 어떤 오류야?
+    {% else %}첫 기록을 남겨 볼까?{% endif %}
+  </div>
+  <img src="/static/mascot.svg" alt="" width="112" height="112">
+</div>

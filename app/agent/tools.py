@@ -14,19 +14,14 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.orm import Session
 
 from app.agent.models import AgentDraft
+from app.models import FIELD_LABELS
 from app.schemas import EntryIn
 from app.services import entries as svc
 from app.services.related import related_entries
 from app.services.search import SearchParams, search_entries
 
 STATUS_LABELS = {"resolved": "해결", "unresolved": "미해결"}
-FIELD_TITLES = {
-    "symptom": "증상",
-    "error_message": "오류 메시지",
-    "environment": "환경",
-    "cause": "원인",
-    "solution": "해결",
-}
+FIELD_TITLES = dict(FIELD_LABELS)
 
 
 def _tool(name: str, description: str, properties: dict, required: list[str]) -> dict:
@@ -90,6 +85,10 @@ TOOLS: list[dict] = [
             "environment": {"type": "string"},
             "cause": {"type": "string"},
             "solution": {"type": "string", "description": "해결 방법. Markdown 가능"},
+            "attempts": {"type": "string", "description": "세운 가설과 확인한 순서, 실패한 시도 포함(예: '처음엔 포트 문제인 줄 알고 netstat 확인 → 아님')"},
+            "prevention": {"type": "string", "description": "다시 안 생기게 바꾼 것(규칙, 테스트, 설정, 모니터링)"},
+            "lessons": {"type": "string", "description": "배운 점"},
+            "my_role": {"type": "string", "description": "팀 작업일 때 사용자가 맡은 부분. 사용자가 말하지 않았으면 비움"},
             "tags": {"type": "array", "items": {"type": "string"}},
             "links": {
                 "type": "array",

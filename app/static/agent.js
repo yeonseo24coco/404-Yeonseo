@@ -107,7 +107,8 @@
     var resolved = d.status === "resolved";
     meta.appendChild(el("span", "status " + (resolved ? "resolved" : "unresolved"), resolved ? "해결" : "미해결"));
     card.appendChild(meta);
-    [["error_message", "오류"], ["cause", "원인"], ["solution", "해결"]].forEach(function (f) {
+    [["error_message", "오류"], ["attempts", "시도"], ["cause", "원인"], ["solution", "해결"],
+     ["prevention", "재발 방지"], ["lessons", "배운 점"], ["my_role", "내 역할"]].forEach(function (f) {
       if (!d[f[0]]) return;
       var row = el("div", "draft-row");
       row.appendChild(el("b", null, f[1]));

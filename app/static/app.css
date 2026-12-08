@@ -298,6 +298,17 @@ pre.error-message { white-space: pre-wrap; word-break: break-all; background: va
 .gallery img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; border: 1px solid var(--border); display: block; transition: transform .15s; }
 .gallery a:hover img { transform: scale(1.02); }
 
+/* ---------- 회고 묶음 (재발 방지 · 배운 점 · 내 역할) ---------- */
+.reflect { border: 1px solid var(--border-strong); border-radius: 14px; padding: .2rem .9rem; background: var(--surface-2); }
+.reflect > summary { cursor: pointer; padding: .6rem 0; font: 700 14px/1.2 Galmuri14, var(--pixel); color: var(--text-strong); list-style: none; }
+.reflect > summary::-webkit-details-marker { display: none; }
+.reflect > summary::before { content: "▸ "; color: var(--accent); }
+.reflect[open] > summary::before { content: "▾ "; }
+.reflect > summary .hint { font-family: var(--sans); font-weight: 400; margin-left: .3rem; }
+.reflect .stack { margin: 0 0 .9rem; }
+.reflect-view { margin-top: 1.8rem; padding: .2rem 1.1rem 1.1rem; border-radius: 14px; background: var(--surface-2); }
+.reflect-view section { margin-top: 1rem; }
+
 /* ---------- markdown preview (form) ---------- */
 .preview-panel:empty { display: none; }
 .preview-panel {
@@ -314,6 +325,22 @@ pre.error-message { white-space: pre-wrap; word-break: break-all; background: va
 .related .card { padding: .9rem 1.05rem; gap: .4rem; }
 .related .card .title { font-size: .92rem; }
 .reason { font: 400 11px/1.4 var(--pixel); color: var(--accent-strong); }
+
+/* ---------- 첫 화면에서 고개 내미는 디버니 ---------- */
+.hero .search { max-width: 560px; }
+.peek {
+  position: absolute; right: clamp(1rem, 4vw, 3rem); bottom: -6px;
+  display: flex; align-items: flex-end; gap: .5rem; pointer-events: none;
+}
+.peek img { width: 112px; height: 112px; image-rendering: pixelated; display: block; }
+.peek-bubble {
+  position: relative; margin-bottom: 72px; padding: .45rem .75rem; border-radius: 4px;
+  font: 400 11px/1.4 var(--pixel); white-space: nowrap; color: var(--text-strong);
+  background: var(--surface); border: 2px solid var(--text-strong); box-shadow: 3px 3px 0 var(--accent);
+  animation: peek-pop .35s steps(3);
+}
+@keyframes peek-pop { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (max-width: 900px) { .peek { display: none; } .hero .search { max-width: none; } }
 
 /* ---------- 첫 화면 '전체 보기' / 전체 기록 페이지 나누기 ---------- */
 .see-all { margin-left: auto; font-size: .85rem; font-weight: 600; }
