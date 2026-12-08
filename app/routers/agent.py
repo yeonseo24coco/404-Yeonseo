@@ -20,15 +20,18 @@ from pydantic import BaseModel, Field, ValidationError, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from typing import Literal
+
+from app.agent.interview_tools import practice_view
 from app.agent.images import MAX_PER_MESSAGE, attach_to_entry, image_ids_in, image_path, save_image
-from app.agent.loop import run_turn
+from app.agent.loop import document_name, run_turn
 from app.agent.models import AgentConversation, AgentDraft, AgentImage
 from app.agent.tools import draft_view
 from app.agent.usage import spent_today
 from app.config import Settings, get_settings
 from app.db import SessionLocal, get_db
 from app.markdown_render import render_markdown
-from app.models import User
+from app.models import Entry, InterviewPractice, User
 from app.schemas import EntryIn
 from app.security import require_api_user
 from app.services import entries as svc
@@ -46,15 +49,31 @@ def make_client(settings: Settings):
     return anthropic.Anthropic(api_key=settings.anthropic_api_key, max_retries=2, timeout=120.0)
 
 
+MAX_DOCUMENTS = 2
+MAX_DOCUMENT_CHARS = 200_000  # 약 400KB(한글) · 트러블슈팅 문서 몇 개 분량
+
+
+class DocumentIn(BaseModel):
+    """채팅에 첨부한 글 문서(.md, .txt). 브라우저가 글자로 읽어 보낸다."""
+
+    name: str = Field(min_length=1, max_length=200)
+    text: str = Field(min_length=1, max_length=MAX_DOCUMENT_CHARS)
+
+
 class ChatIn(BaseModel):
     message: str = Field(default="", max_length=MAX_MESSAGE_CHARS)
     conversation_id: int | None = None
     page_entry_id: int | None = None
     image_ids: list[int] = Field(default_factory=list, max_length=MAX_PER_MESSAGE)
+    documents: list[DocumentIn] = Field(default_factory=list, max_length=MAX_DOCUMENTS)
+    # 새 대화를 시작할 때만 쓰인다: 모의 면접 모드와 범위
+    mode: Literal["chat", "interview"] = "chat"
+    interview_project: str | None = Field(default=None, max_length=100)
+    interview_entry_id: int | None = None
 
     @model_validator(mode="after")
     def _not_empty(self):
-        if not self.message.strip() and not self.image_ids:
+        if not self.message.strip() and not self.image_ids and not self.documents:
             raise ValueError("메시지나 캡처 중 하나는 있어야 해요")
         return self
 
@@ -126,7 +145,14 @@ def chat(body: ChatIn, user: User = Depends(require_api_user)):
                     yield _sse({"type": "error", "message": "대화를 찾을 수 없어요. 새 대화를 시작해 주세요."})
                     return
             else:
-                conv = AgentConversation(user_id=user_id)
+                scope = {}
+                if body.mode == "interview":
+                    if body.interview_entry_id:
+                        scope["entry_id"] = body.interview_entry_id
+                    elif body.interview_project and body.interview_project.strip():
+                        scope["project"] = body.interview_project.strip()
+                conv = AgentConversation(user_id=user_id, mode=body.mode, scope=scope,
+                                         title="모의 면접" if body.mode == "interview" else "")
                 db.add(conv)
                 db.commit()
                 db.refresh(conv)
@@ -140,7 +166,8 @@ def chat(body: ChatIn, user: User = Depends(require_api_user)):
                 images.append(img)
             db.commit()
             yield _sse({"type": "conversation", "id": conv.id})
-            for event in run_turn(db, client, settings, conv, body.message, body.page_entry_id, images):
+            docs = [(d.name, d.text) for d in body.documents]
+            for event in run_turn(db, client, settings, conv, body.message, body.page_entry_id, images, docs):
                 yield _sse(event)
 
     return StreamingResponse(
@@ -151,7 +178,9 @@ def chat(body: ChatIn, user: User = Depends(require_api_user)):
 
 
 # 서버가 붙인 안내(보고 있는 기록, 캡처 장수)는 화면에 다시 보이지 않게 뗀다
-_HIDDEN_NOTES = re.compile(r"\n\n\((?:사용자가 지금 보고 있는 기록: \d+번|캡처 \d+장을 함께 보냈습니다)\)")
+_HIDDEN_NOTES = re.compile(
+    r"\n\n\((?:사용자가 지금 보고 있는 기록: \d+번|캡처 \d+장을 함께 보냈습니다|면접 연습 범위: [^\n]*)\)"
+)
 
 
 def _display_items(conv: AgentConversation) -> list[dict]:
@@ -159,15 +188,20 @@ def _display_items(conv: AgentConversation) -> list[dict]:
     items: list[dict] = []
     for m in conv.messages:
         blocks = m.content if isinstance(m.content, list) else [{"type": "text", "text": m.content}]
-        texts = [b.get("text", "") for b in blocks if b.get("type") == "text"]
+        doc_names = [n for b in blocks if b.get("type") == "text" and (n := document_name(b.get("text", "")))]
+        texts = [b.get("text", "") for b in blocks
+                 if b.get("type") == "text" and document_name(b.get("text", "")) is None]
         if not texts:
             continue
         text = "".join(texts)
         if m.role == "user":
             shown = _HIDDEN_NOTES.sub("", text)
-            if shown == "(캡처만 보냈어요)":
+            if shown in ("(캡처만 보냈어요)", "(문서만 보냈어요)"):
                 shown = ""
-            items.append({"role": "user", "text": shown, "image_ids": image_ids_in(blocks)})
+            item = {"role": "user", "text": shown, "image_ids": image_ids_in(blocks)}
+            if doc_names:
+                item["documents"] = doc_names
+            items.append(item)
         else:
             if items and items[-1]["role"] == "assistant":
                 items[-1]["text"] += text
@@ -190,10 +224,15 @@ def latest_conversation(user: User = Depends(require_api_user), db: Session = De
     if conv is None:
         return {"conversation": None}
     drafts = db.scalars(select(AgentDraft).where(AgentDraft.conversation_id == conv.id).order_by(AgentDraft.id))
+    practices = db.execute(
+        select(InterviewPractice, Entry).join(Entry, Entry.id == InterviewPractice.entry_id)
+        .where(InterviewPractice.conversation_id == conv.id).order_by(InterviewPractice.id)
+    )
     return {
-        "conversation": {"id": conv.id, "title": conv.title},
+        "conversation": {"id": conv.id, "title": conv.title, "mode": conv.mode},
         "items": _display_items(conv),
         "drafts": [draft_view(d) for d in drafts],
+        "practices": [practice_view(r, e) for r, e in practices],
     }
 
 

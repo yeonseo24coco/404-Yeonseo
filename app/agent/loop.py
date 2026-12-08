@@ -12,9 +12,9 @@ import anthropic
 from sqlalchemy.orm import Session
 
 from app.agent.images import expand_content, placeholder
-from app.agent.masking import mask_secrets
+from app.agent.masking import MaskResult, mask_secrets
 from app.agent.models import AgentConversation, AgentImage, AgentMessage
-from app.agent.prompts import SYSTEM_PROMPT
+from app.agent.prompts import INTERVIEW_PROMPT, SYSTEM_PROMPT
 from app.agent.tools import run_tool, tools_for
 from app.agent.usage import TokenUsage, record_usage, spent_today
 from app.config import Settings
@@ -32,6 +32,31 @@ def _append(db: Session, conv: AgentConversation, role: str, content) -> None:
     conv.updated_at = datetime.now(UTC)
     db.commit()
     db.refresh(conv)
+
+
+DOC_PREFIX = "<document name="
+
+
+def document_block(name: str, body: str) -> str:
+    safe = name.replace('"', "'").replace("\n", " ")[:200]
+    return f'{DOC_PREFIX}"{safe}">\n{body}\n</document>'
+
+
+def document_name(text: str) -> str | None:
+    """document_block 으로 만든 글이면 파일 이름, 아니면 None."""
+    if not text.startswith(DOC_PREFIX):
+        return None
+    head = text.split("\n", 1)[0]
+    return head[len(DOC_PREFIX) + 1:].rstrip('">')
+
+
+def interview_scope_note(scope: dict) -> str:
+    """모의 면접 첫 메시지에 붙이는 범위 안내(화면에는 보이지 않음)."""
+    if scope.get("entry_id"):
+        return f"(면접 연습 범위: 대표 사례 {int(scope['entry_id'])}번 하나로 질문 3개)"
+    if scope.get("project"):
+        return f"(면접 연습 범위: 프로젝트 '{scope['project']}'의 대표 사례)"
+    return "(면접 연습 범위: 전체 대표 사례)"
 
 
 def _budget_error(db: Session, settings: Settings) -> dict | None:
@@ -67,23 +92,37 @@ def run_turn(
     user_text: str,
     page_entry_id: int | None = None,
     images: list[AgentImage] | None = None,
+    documents: list[tuple[str, str]] | None = None,
 ) -> Iterator[dict]:
     if (err := _budget_error(db, settings)) is not None:
         yield err
         return
 
     masked = mask_secrets(user_text.strip())
-    if masked.count:
-        yield {"type": "masked", "summary": masked.summary()}
-    text = masked.text or "(캡처만 보냈어요)"
+    # 첨부 문서(.md 등)도 보내기 전에 비밀값을 가린다
+    doc_blocks, doc_found = [], dict(masked.found)
+    for name, body in documents or []:
+        m = mask_secrets(body)
+        for k, v in m.found.items():
+            doc_found[k] = doc_found.get(k, 0) + v
+        doc_blocks.append({"type": "text", "text": document_block(name, m.text)})
+    if sum(doc_found.values()):
+        yield {"type": "masked", "summary": MaskResult(text="", found=doc_found).summary()}
+    text = masked.text or ("(문서만 보냈어요)" if documents else "(캡처만 보냈어요)")
     if images:
         text += f"\n\n(캡처 {len(images)}장을 함께 보냈습니다)"
-    if page_entry_id:
+    if conv.mode == "interview" and not conv.messages:
+        text += "\n\n" + interview_scope_note(conv.scope or {})
+    elif page_entry_id and conv.mode != "interview":
         text += f"\n\n(사용자가 지금 보고 있는 기록: {page_entry_id}번)"
     if not conv.title:
-        conv.title = masked.text.strip().splitlines()[0][:60] if masked.text.strip() else "캡처로 시작한 대화"
-    # 이미지를 글보다 앞에 둔다(Claude 권장 순서). DB에는 자리표시만 저장된다.
-    _append(db, conv, "user", [placeholder(img) for img in images or []] + [{"type": "text", "text": text}])
+        if masked.text.strip():
+            conv.title = masked.text.strip().splitlines()[0][:60]
+        else:
+            conv.title = f"📄 {documents[0][0]}"[:60] if documents else "캡처로 시작한 대화"
+    # 이미지·문서를 질문보다 앞에 둔다(긴 자료는 앞, 질문은 뒤). 이미지는 DB에 자리표시만 저장된다.
+    _append(db, conv, "user",
+            [placeholder(img) for img in images or []] + doc_blocks + [{"type": "text", "text": text}])
 
     turn_texts: list[str] = []
     for round_no in range(settings.agent_max_tool_rounds + 1):
@@ -93,8 +132,8 @@ def run_turn(
         params = dict(
             model=settings.agent_model,
             max_tokens=settings.agent_max_tokens,
-            system=SYSTEM_PROMPT,
-            tools=tools_for(settings),
+            system=INTERVIEW_PROMPT if conv.mode == "interview" else SYSTEM_PROMPT,
+            tools=tools_for(settings, conv.mode),
             messages=_api_messages(db, conv),
             cache_control={"type": "ephemeral"},  # 시스템·도구·지난 대화를 캐시해 반복 비용을 줄인다
             output_config={"effort": settings.agent_effort},
@@ -147,7 +186,7 @@ def run_turn(
 
         results = []
         for block in tool_uses:
-            outcome = run_tool(db, block.name, block.input, conv.id)
+            outcome = run_tool(db, block.name, block.input, conv.id, conv.mode)
             if outcome.ui:
                 yield {"type": outcome.ui.get("kind", "tool"), **{k: v for k, v in outcome.ui.items() if k != "kind"}}
             result = {"type": "tool_result", "tool_use_id": block.id, "content": outcome.content}

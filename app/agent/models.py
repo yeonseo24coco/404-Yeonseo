@@ -14,6 +14,9 @@ class AgentConversation(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"))
     title: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    # chat: 해결 도우미 / interview: 모의 면접관. scope: 면접 범위 {"project": ..., "entry_id": ...}
+    mode: Mapped[str] = mapped_column(String(16), default="chat", server_default="chat")
+    scope: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

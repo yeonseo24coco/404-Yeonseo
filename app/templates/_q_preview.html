@@ -1,0 +1,1 @@
+{% if q.answer.strip() %}{{ q.answer.strip().replace('\n', ' ') | truncate(70) }}{% else %}<span class="muted">아직 답을 쓰지 않았어요</span>{% endif %}

@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.agent.images import conversation_images
 from app.agent.masking import mask_secrets
+from app.agent import interview_tools as ivt
 from app.agent import stackoverflow as so
 from app.agent.models import AgentDraft
 from app.models import FIELD_LABELS
@@ -134,8 +135,10 @@ TOOL_NAMES = {t["name"] for t in TOOLS}
 STACKOVERFLOW_TOOLS = {"search_stackoverflow", "get_stackoverflow_answers"}
 
 
-def tools_for(settings) -> list[dict]:
-    """설정에서 Stack Overflow 검색을 끄면 그 도구를 빼고 보낸다."""
+def tools_for(settings, mode: str = "chat") -> list[dict]:
+    """대화 모드에 맞는 도구. 면접관 모드는 면접 도구만, 해결 도우미는 설정에 따라 Stack Overflow 포함."""
+    if mode == "interview":
+        return ivt.INTERVIEW_TOOLS
     if settings.agent_stackoverflow:
         return TOOLS
     return [t for t in TOOLS if t["name"] not in STACKOVERFLOW_TOOLS]
@@ -325,13 +328,23 @@ def _draft(db: Session, args: dict, conversation_id: int) -> ToolOutcome:
     )
 
 
-def run_tool(db: Session, name: str, args, conversation_id: int) -> ToolOutcome:
+def run_tool(db: Session, name: str, args, conversation_id: int, mode: str = "chat") -> ToolOutcome:
     """모델이 요청한 도구를 실행한다. 입력은 신뢰하지 않고 검증한다."""
-    if name not in TOOL_NAMES:
+    allowed = ivt.INTERVIEW_TOOL_NAMES if mode == "interview" else TOOL_NAMES
+    if name not in allowed:
         return ToolOutcome(f"알 수 없는 도구입니다: {name}", is_error=True)
     if not isinstance(args, dict):
         return ToolOutcome("도구 입력이 올바른 JSON 객체가 아닙니다.", is_error=True)
     try:
+        if name == "list_interview_cases":
+            content, ui = ivt.list_cases(db, args)
+            return ToolOutcome(content, ui=ui)
+        if name == "get_interview_case":
+            content, ui, err = ivt.get_case(db, args)
+            return ToolOutcome(content, is_error=err, ui=ui)
+        if name == "save_practice":
+            content, ui, err = ivt.save_practice(db, args, conversation_id)
+            return ToolOutcome(content, is_error=err, ui=ui)
         if name == "search_entries":
             return _search(db, args)
         if name == "get_entry":

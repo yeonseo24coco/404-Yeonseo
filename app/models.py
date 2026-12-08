@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Column,
     Computed,
@@ -12,7 +13,7 @@ from sqlalchemy import (
     Text,
     func,
 )
-from sqlalchemy.dialects.postgresql import TSVECTOR
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 STATUSES = ("unresolved", "resolved")
@@ -169,6 +170,88 @@ class InterviewCard(Base):
     practice_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     last_practiced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class InterviewQuestion(Base):
+    """면접 질문 답변 노트: 빈출 질문에 내 답을 직접 서술한다(LLM 없음)."""
+
+    __tablename__ = "interview_question"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    category: Mapped[str] = mapped_column(String(16), default="tech", server_default="tech")  # tech | personal
+    topic: Mapped[str] = mapped_column(String(40), default="", server_default="")  # Java, Spring, DB, 네트워크 …
+    question: Mapped[str] = mapped_column(Text)
+    note: Mapped[str] = mapped_column(Text, default="", server_default="")  # 힌트·꼬리질문 메모
+    answer: Mapped[str] = mapped_column(Text, default="", server_default="")
+    status: Mapped[str] = mapped_column(String(16), default="todo", server_default="todo")  # todo | draft | done
+    source: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    sort_order: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ResumeVersion(Base):
+    """이력서 초안 버전(기본, 공고 맞춤 …). 개인정보 칸은 두지 않는다."""
+
+    __tablename__ = "resume_version"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    posting: Mapped[str] = mapped_column(Text, default="", server_default="")  # 공고 원문(4-C)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ResumeProject(Base):
+    """버전 안의 프로젝트 블록: 소개 한 줄, 기간·인원, 기술, 역할."""
+
+    __tablename__ = "resume_project"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    version_id: Mapped[int] = mapped_column(ForeignKey("resume_version.id", ondelete="CASCADE"))
+    project: Mapped[str] = mapped_column(String(100))
+    included: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    sort_order: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    intro: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    period: Mapped[str] = mapped_column(String(60), default="", server_default="")
+    team: Mapped[str] = mapped_column(String(60), default="", server_default="")
+    tech: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    role: Mapped[str] = mapped_column(String(300), default="", server_default="")
+
+    items: Mapped[list["ResumeItem"]] = relationship(
+        order_by="ResumeItem.sort_order, ResumeItem.id", cascade="all, delete-orphan", lazy="selectin"
+    )
+
+
+class ResumeItem(Base):
+    """불릿 한 줄. entry_id 가 있으면 그 기록이 근거, 없으면 직접 작성."""
+
+    __tablename__ = "resume_item"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("resume_project.id", ondelete="CASCADE"))
+    entry_id: Mapped[int | None] = mapped_column(ForeignKey("entry.id", ondelete="SET NULL"), nullable=True)
+    text: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    sort_order: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    polished: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # 디버니로 다듬음(4-B)
+
+
+class InterviewPractice(Base):
+    """디버니 모의 면접에서 답한 질문 하나와 피드백(4-B). 답변 원문은 대화 기록에만 있다."""
+
+    __tablename__ = "interview_practice"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    entry_id: Mapped[int] = mapped_column(ForeignKey("entry.id", ondelete="CASCADE"))
+    conversation_id: Mapped[int | None] = mapped_column(
+        ForeignKey("agent_conversation.id", ondelete="SET NULL"), nullable=True
+    )
+    question_no: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    question: Mapped[str] = mapped_column(Text, default="", server_default="")
+    ratings: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")  # 항목: good | improve
+    strengths: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    improvements: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class Attachment(Base):

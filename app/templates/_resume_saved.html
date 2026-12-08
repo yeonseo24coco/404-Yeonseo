@@ -1,0 +1,3 @@
+저장됨 · {{ saved_at | kst('%H:%M:%S') }}
+<div class="rp-gaps no-print" id="rp-{{ p.id }}-gaps" hx-swap-oob="true">{% include "_resume_gaps.html" %}</div>
+{% with oob=True %}{% include "_resume_stats.html" %}{% endwith %}

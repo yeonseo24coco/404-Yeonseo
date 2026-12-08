@@ -179,3 +179,31 @@
     if (panel) panel.textContent = "";
   });
 })();
+
+// ---- 질문 답변 노트: 글자 수·예상 시간을 쓰는 즉시 보여 주기(저장은 HTMX 자동 저장) ----
+(function () {
+  function update(t) {
+    var card = t.closest(".q-card");
+    var out = card && card.querySelector("[data-q-count]");
+    if (!out) return;
+    var chars = t.value.replace(/\s/g, "").length;
+    var sec = Math.round(chars / 5);
+    out.textContent = chars + "자 · 약 " + sec + "초" + (sec > 90 ? " · 1분 30초가 넘어요" : "");
+    out.classList.toggle("long", sec > 90);
+    var saved = card.querySelector(".q-saved");
+    if (saved && saved.textContent.indexOf("저장됨") === 0) saved.textContent = "입력 중…";
+  }
+  document.addEventListener("input", function (e) {
+    if (e.target.matches && e.target.matches("[data-q-answer]")) update(e.target);
+  });
+})();
+
+// ---- 이력서 불릿: 내용에 맞춰 높이 자동 조절(HTMX로 다시 그린 뒤에도) ----
+(function () {
+  function grow(t) { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
+  function growAll(root) { (root || document).querySelectorAll("textarea[data-autogrow]").forEach(grow); }
+  document.addEventListener("input", function (e) { if (e.target.matches && e.target.matches("textarea[data-autogrow]")) grow(e.target); });
+  document.addEventListener("DOMContentLoaded", function () { growAll(); });
+  document.addEventListener("htmx:afterSettle", function (e) { growAll(e.target); });
+  window.addEventListener("beforeprint", function () { growAll(); });
+})();

@@ -1,0 +1,12 @@
+{% set inc = blocks | selectattr('p.included') | list %}
+{% set exc = blocks | rejectattr('p.included') | list %}
+{% for b in inc %}{% include "_resume_block.html" %}{% endfor %}
+{% if not inc %}
+<div class="empty"><img class="mascot mascot-empty" src="/static/mascot.svg" alt="디버니"><br>이력서에 넣은 프로젝트가 없어요. 아래에서 [이력서에 넣기]를 눌러 주세요.</div>
+{% endif %}
+{% if exc %}
+<div class="rp-excluded no-print">
+  <h3>넣지 않은 프로젝트</h3>
+  {% for b in exc %}{% include "_resume_block.html" %}{% endfor %}
+</div>
+{% endif %}

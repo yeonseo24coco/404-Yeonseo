@@ -8,6 +8,14 @@
   <p class="muted">제목만 필수입니다. 나머지 칸은 비워 두고 나중에 채워도 됩니다. 긴 칸은 Markdown(```언어 코드 블록 포함)을 지원합니다.</p>
   {% if error %}<p class="error">{{ error }}</p>{% endif %}
   {% if form.draft_id %}<p class="muted">🐰 디버니가 만든 초안 #{{ form.draft_id }}을 불러왔어요. 고친 뒤 저장하세요.</p>{% endif %}
+  {% if not entry_id and not form.draft_id %}
+  <div class="md-import">
+    <img class="mascot" src="/static/mascot.svg" alt="" width="32" height="32">
+    <div><strong>정리해 둔 트러블슈팅 .md 파일이 있나요?</strong>
+      <div class="hint">디버니에게 올리면 크리티컬한 항목만 골라 초안 카드로 만들어 줘요. 이미 있는 기록은 건너뛰어요.</div></div>
+    <button type="button" class="button" data-md-import>📄 .md 파일로 등록</button>
+  </div>
+  {% endif %}
   <form method="post" action="{% if entry_id %}/entries/{{ entry_id }}/edit{% else %}/entries/new{% endif %}" class="stack" enctype="multipart/form-data" data-image-form>
     {% if form.draft_id %}<input type="hidden" name="draft_id" value="{{ form.draft_id }}">{% endif %}
     <label>제목 *
