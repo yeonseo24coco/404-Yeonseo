@@ -33,5 +33,26 @@ services:
       db:
         condition: service_healthy
 
+  backup:
+    # DB 이미지에 들어 있는 pg_dump로 정기 백업한다(같은 18 버전이라 호환 문제 없음).
+    image: postgres:18
+    environment:
+      PGHOST: db
+      PGUSER: yeonseo
+      PGPASSWORD: yeonseo
+      PGDATABASE: yeonseo
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+      TZ: Asia/Seoul
+    entrypoint: ["sh", "/backup.sh"]
+    volumes:
+      - ./docker/backup.sh:/backup.sh:ro
+      # 백업 파일이 저장될 이 PC의 폴더. .env의 BACKUP_DIR로 바꿀 수 있다(예: OneDrive 폴더).
+      - ${BACKUP_DIR:-./backups}:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   pgdata:

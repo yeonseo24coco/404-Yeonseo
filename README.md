@@ -1,7 +1,9 @@
 # 404 Yeonseo
 
 개인 트러블슈팅 기록 웹앱. 오류를 빠르게 기록하고, 오류 메시지 일부나 키워드로 다시 찾는다.
-계획은 [docs/plan.md](docs/plan.md) 참고. 현재 **1단계(MVP)**: 기록 CRUD, 템플릿, 태그, 전문 검색, 로그인(JWT). LLM 없음.
+계획은 [docs/plan.md](docs/plan.md) 참고. LLM 없음.
+- **1단계(MVP)**: 기록 CRUD, 템플릿, 태그, 전문 검색, 로그인(JWT)
+- **2-1단계**: 참고 링크, Markdown 내보내기, 기존 메모 가져오기(import), 자동 DB 백업
 
 - 스택: FastAPI + Jinja2/HTMX + SQLAlchemy/Alembic + PostgreSQL 18(pg_trgm)
 - 필요: Docker Desktop, Python 3.12 이상(로컬 실행·테스트용)
@@ -15,6 +17,8 @@ docker compose exec app python -m app.cli create-user 아이디   # 처음 한 �
 ```
 
 브라우저에서 http://127.0.0.1:8000 접속 → 로그인.
+
+`docker compose up -d`는 DB, 앱, 자동 백업(backup) 세 컨테이너를 띄운다.
 
 ```powershell
 docker compose logs -f app   # 앱 로그 보기
@@ -49,13 +53,58 @@ docker compose up -d db
 - 테스트는 `yeonseo_test` DB만 쓰고 매번 비운다. 개발 DB(`yeonseo`)는 건드리지 않는다.
 - `tests/test_search.py`에 1단계 완료 기준(실제와 비슷한 오류 10건 기록 → 모두 검색으로 찾기)이 들어 있다.
 
+## 백업
+
+`backup` 컨테이너가 앱이 켜진 뒤 약 1분 후, 그리고 24시간마다 DB를 `backups/` 폴더에 저장한다(최근 14개 보관).
+폴더·주기·보관 개수는 `.env`의 `BACKUP_DIR`, `BACKUP_INTERVAL_HOURS`, `BACKUP_KEEP`으로 바꾼다.
+PC 고장에 대비하려면 `BACKUP_DIR`을 OneDrive 같은 동기화 폴더로 지정한다(예: `C:/Users/me/OneDrive/404-yeonseo-backup`).
+백업은 Docker가 켜져 있을 때만 돈다.
+
+```powershell
+docker compose logs backup   # 백업 기록 보기
+```
+
+### 백업에서 복구
+
+현재 DB를 백업 시점으로 되돌린다(지금 DB 내용은 사라진다).
+
+```powershell
+docker compose stop app backup
+docker compose exec db dropdb -U yeonseo yeonseo
+docker compose exec db createdb -U yeonseo yeonseo
+docker compose run --rm --entrypoint pg_restore backup -d yeonseo --no-owner /backups/yeonseo-YYYYMMDD-HHMMSS.dump
+docker compose start app backup
+```
+
+## Markdown 내보내기·가져오기
+
+**내보내기**: 웹 화면 위쪽 **내보내기** 버튼 → 모든 기록이 Markdown 파일(zip)로 내려받아진다.
+명령으로는 `.\.venv\Scripts\python.exe -m app.cli export-md 폴더경로`.
+
+**가져오기(기존 메모 이관)**: 앱이 켜져 있어야 한다(API로 등록). 기본은 미리보기이고 `--apply`를 붙여야 실제로 등록한다.
+
+```powershell
+.\.venv\Scripts\python.exe -m app.cli import-md C:\메모폴더 --username 아이디            # 미리보기
+.\.venv\Scripts\python.exe -m app.cli import-md C:\메모폴더 --username 아이디 --apply    # 실제 등록
+```
+
+- 폴더를 주면 하위 폴더의 `.md` 파일까지 모두 읽는다. UTF-8과 옛날 cp949 파일 모두 읽는다.
+- 제목: 앞머리(`---` 사이 YAML)의 `title` → 첫 `# 제목` → 파일 이름 순.
+- `## 증상/문제`, `## 오류/에러/로그/Error`, `## 환경`, `## 원인`, `## 해결/해결 방법/Fix`, `## 참고/링크` 같은 제목을 알아본다.
+  모르는 제목의 섹션과 제목 없는 본문은 증상 칸에 넣는다(미리보기에 표시됨).
+- 태그: 앞머리 `tags` 또는 `태그: a, b` 줄. `--tag imported`로 모든 기록에 태그를 더 붙일 수 있다.
+- 작성일: 앞머리 `created`/`date` → 없으면 파일 수정 시각(`--no-mtime`으로 끔).
+- 상태: 앞머리 `status` → 없으면 해결 칸이 있으면 해결, 없으면 미해결.
+- 같은 제목의 기록이 이미 있으면 건너뛴다(다시 실행해도 중복 등록되지 않음). `--allow-duplicates`로 끈다.
+- 이 앱에서 내보낸 파일은 그대로 다시 가져올 수 있다.
+
 ## API (로그인 필요: 쿠키 또는 `Authorization: Bearer <토큰>`)
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
 | POST | `/api/auth/login` | `{"username","password"}` → 토큰 + httpOnly 쿠키 |
 | GET | `/api/entries?q=&tag=&status=&date_from=&date_to=&sort=&limit=&offset=` | 검색·목록 |
-| POST | `/api/entries` | 기록 생성 (제목만 필수) |
+| POST | `/api/entries` | 기록 생성 (제목만 필수, `links`·`created_at` 선택) |
 | GET·PUT·DELETE | `/api/entries/{id}` | 조회·수정·삭제 |
 | GET | `/api/tags` | 태그와 기록 수 |
 

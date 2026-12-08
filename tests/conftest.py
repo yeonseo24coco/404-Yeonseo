@@ -52,7 +52,7 @@ def _migrated_db():
 def _clean_tables():
     yield
     with SessionLocal() as db:
-        db.execute(text("TRUNCATE entry_tag, entry, tag, app_user RESTART IDENTITY CASCADE"))
+        db.execute(text("TRUNCATE reference_link, entry_tag, entry, tag, app_user RESTART IDENTITY CASCADE"))
         db.commit()
 
 

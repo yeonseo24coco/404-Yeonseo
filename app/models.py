@@ -93,7 +93,24 @@ class Entry(Base):
     tags: Mapped[list[Tag]] = relationship(
         secondary=entry_tag, order_by=Tag.name, lazy="selectin"
     )
+    links: Mapped[list["ReferenceLink"]] = relationship(
+        order_by="ReferenceLink.position",
+        lazy="selectin",
+        cascade="all, delete-orphan",
+    )
 
     @property
     def tag_names(self) -> list[str]:
         return [t.name for t in self.tags]
+
+
+class ReferenceLink(Base):
+    """참고 링크. 기록 하나에 여러 개, 입력한 순서(position)대로 보여 준다."""
+
+    __tablename__ = "reference_link"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    entry_id: Mapped[int] = mapped_column(ForeignKey("entry.id", ondelete="CASCADE"))
+    url: Mapped[str] = mapped_column(String(2000))
+    title: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

@@ -1,6 +1,6 @@
-from datetime import date
+from datetime import UTC, date, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
@@ -10,8 +10,10 @@ from app.models import STATUSES
 from app.schemas import EntryIn
 from app.security import require_page_user
 from app.services import entries as svc
+from app.services.links import links_to_text, parse_links_text
+from app.services.markdown_io import export_zip_bytes
 from app.services.search import SearchParams, search_entries
-from app.templating import templates
+from app.templating import format_kst, templates
 
 router = APIRouter(dependencies=[Depends(require_page_user)])
 
@@ -57,13 +59,24 @@ def index(request: Request, db: Session = Depends(get_db)):
     return templates.TemplateResponse(request, template, context)
 
 
-def _form_context(form: dict, error: str | None = None, entry_id: int | None = None) -> dict:
-    return {"form": form, "error": error, "entry_id": entry_id}
+def _form_context(
+    db: Session, form: dict, error: str | None = None, entry_id: int | None = None
+) -> dict:
+    # 태그 드롭다운 항목: 기존 태그(사용 수 포함) + 이 기록에서 새로 고른 태그
+    counts = dict(svc.list_tags(db))
+    choices = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    choices += [(t, 0) for t in form["tags_list"] if t not in counts]
+    return {"form": form, "error": error, "entry_id": entry_id, "tag_choices": choices}
 
 
 def _entry_to_form(entry) -> dict:
     form = {f: getattr(entry, f) for f in ENTRY_FIELDS}
-    form.update(status=entry.status, visibility=entry.visibility, tags=", ".join(entry.tag_names))
+    form.update(
+        status=entry.status,
+        visibility=entry.visibility,
+        tags_list=entry.tag_names,
+        links=links_to_text(entry.links),
+    )
     return form
 
 
@@ -72,21 +85,40 @@ async def _read_form(request: Request) -> tuple[dict, EntryIn | None, str | None
     form = {f: str(raw.get(f, "")) for f in ENTRY_FIELDS}
     form["status"] = str(raw.get("status", "unresolved"))
     form["visibility"] = str(raw.get("visibility", "private"))
-    form["tags"] = str(raw.get("tags", ""))
+    # 태그: 드롭다운에서 체크한 것 + 입력칸에 남은 새 태그(쉼표 구분) + 예전 형식 "tags"
+    form["tags_list"] = svc.normalize_tags(
+        [str(t) for t in raw.getlist("tag_selected")]
+        + str(raw.get("tag_new", "")).split(",")
+        + str(raw.get("tags", "")).split(",")
+    )
+    form["links"] = str(raw.get("links", ""))
+    links, bad_lines = parse_links_text(form["links"])
+    if bad_lines:
+        return form, None, f"참고 링크를 읽을 수 없는 줄이 있습니다: {bad_lines[0]}"
     try:
-        data = EntryIn(**{**form, "tags": svc.normalize_tags(form["tags"])})
+        data = EntryIn(**{**form, "tags": form["tags_list"], "links": links})
     except ValidationError as exc:
         first = exc.errors()[0]
         field = first["loc"][0] if first["loc"] else ""
-        msg = "제목을 입력하세요." if field == "title" else f"입력값을 확인하세요: {field}"
+        if field == "title":
+            msg = "제목을 입력하세요."
+        elif field == "links":
+            msg = "참고 링크는 http:// 또는 https:// 주소여야 하고, 20개까지 넣을 수 있습니다."
+        else:
+            msg = f"입력값을 확인하세요: {field}"
         return form, None, msg
     return form, data, None
 
 
 @router.get("/entries/new", response_class=HTMLResponse)
-def new_entry_page(request: Request):
-    empty = {f: "" for f in ENTRY_FIELDS} | {"status": "unresolved", "visibility": "private", "tags": ""}
-    return templates.TemplateResponse(request, "form.html", _form_context(empty))
+def new_entry_page(request: Request, db: Session = Depends(get_db)):
+    empty = {f: "" for f in ENTRY_FIELDS} | {
+        "status": "unresolved",
+        "visibility": "private",
+        "tags_list": [],
+        "links": "",
+    }
+    return templates.TemplateResponse(request, "form.html", _form_context(db, empty))
 
 
 @router.post("/entries/new", response_class=HTMLResponse)
@@ -94,7 +126,7 @@ async def new_entry_submit(request: Request, db: Session = Depends(get_db)):
     form, data, error = await _read_form(request)
     if data is None:
         return templates.TemplateResponse(
-            request, "form.html", _form_context(form, error), status_code=status.HTTP_400_BAD_REQUEST
+            request, "form.html", _form_context(db, form, error), status_code=status.HTTP_400_BAD_REQUEST
         )
     entry = svc.create_entry(db, data)
     return RedirectResponse(f"/entries/{entry.id}", status_code=status.HTTP_303_SEE_OTHER)
@@ -109,7 +141,9 @@ def entry_detail(request: Request, entry_id: int, db: Session = Depends(get_db))
 @router.get("/entries/{entry_id}/edit", response_class=HTMLResponse)
 def edit_entry_page(request: Request, entry_id: int, db: Session = Depends(get_db)):
     entry = _get_or_404(db, entry_id)
-    return templates.TemplateResponse(request, "form.html", _form_context(_entry_to_form(entry), entry_id=entry.id))
+    return templates.TemplateResponse(
+        request, "form.html", _form_context(db, _entry_to_form(entry), entry_id=entry.id)
+    )
 
 
 @router.post("/entries/{entry_id}/edit", response_class=HTMLResponse)
@@ -120,11 +154,22 @@ async def edit_entry_submit(request: Request, entry_id: int, db: Session = Depen
         return templates.TemplateResponse(
             request,
             "form.html",
-            _form_context(form, error, entry_id=entry.id),
+            _form_context(db, form, error, entry_id=entry.id),
             status_code=status.HTTP_400_BAD_REQUEST,
         )
     svc.update_entry(db, entry, data)
     return RedirectResponse(f"/entries/{entry.id}", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.get("/export.zip")
+def export_zip(db: Session = Depends(get_db)):
+    """모든 기록을 Markdown 파일로 묶어 내려받는다."""
+    filename = f"404-yeonseo-{format_kst(datetime.now(UTC), '%Y%m%d-%H%M')}.zip"
+    return Response(
+        content=export_zip_bytes(db),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.post("/entries/{entry_id}/delete")

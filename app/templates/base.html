@@ -4,23 +4,38 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}404 Yeonseo{% endblock %}</title>
+  <script>
+    // 저장된 테마를 화면이 그려지기 전에 적용(깜빡임 방지). 기본은 밝은 테마.
+    (function () { if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark"; })();
+  </script>
+  <!-- 제목·로고: 갈무리(도트 폰트, OFL) / 본문: Noto Sans KR -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
   <link rel="stylesheet" href="{{ url_for('static', path='app.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', path='pygments.css') }}">
   <script src="https://unpkg.com/htmx.org@2.0.4" defer></script>
+  <script src="{{ url_for('static', path='app.js') }}" defer></script>
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/">404 <span>Yeonseo</span></a>
-    {% block nav %}
+    <a class="brand" href="/"><span class="code">404</span> Yeonseo</a>
     <nav>
+      {% block nav %}
+      <a class="button ghost" href="/">기록</a>
+      <a class="button ghost" href="/export.zip" title="모든 기록을 Markdown 파일(zip)로 내려받기">내보내기</a>
+      {% endblock %}
+      <button type="button" class="icon-button" data-theme-toggle title="밝게/어둡게">◐</button>
+      {% block nav_end %}
       <a class="button primary" href="/entries/new">+ 새 기록</a>
       <form method="post" action="/logout" class="inline">
         <button type="submit" class="button ghost">로그아웃</button>
       </form>
+      {% endblock %}
     </nav>
-    {% endblock %}
   </header>
-  <main class="container">
+  <main class="container {% block container_class %}{% endblock %}">
     {% block content %}{% endblock %}
   </main>
 </body>

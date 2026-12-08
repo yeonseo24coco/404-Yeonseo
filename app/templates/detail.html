@@ -1,13 +1,17 @@
 {% extends "base.html" %}
 {% block title %}{{ entry.title }} · 404 Yeonseo{% endblock %}
+{% block container_class %}narrow-page{% endblock %}
 {% block content %}
-<article class="card">
-  <div class="row">
+<article class="panel detail">
+  <div class="eyebrow">No.{{ '%03d' % entry.id }}</div>
+  <div class="detail-head">
     <h1>{{ entry.title }}</h1>
-    <span class="badge {{ entry.status }}">{{ STATUS_LABELS[entry.status] }}</span>
+    <span class="status {{ entry.status }}">{{ STATUS_LABELS[entry.status] }}</span>
   </div>
   <div class="meta">
-    {% for t in entry.tag_names %}<a class="tag" href="/?tag={{ t | urlencode }}">#{{ t }}</a>{% endfor %}
+    <div class="chips">
+      {% for t in entry.tag_names %}<a class="chip" href="/?tag={{ t | urlencode }}">{{ t }}</a>{% endfor %}
+    </div>
     <span class="muted">{{ VISIBILITY_LABELS[entry.visibility] }} · 작성 {{ entry.created_at | kst }} · 수정 {{ entry.updated_at | kst }}</span>
   </div>
 
@@ -17,14 +21,23 @@
   {% if entry.cause %}<section><h2>원인</h2><div class="md">{{ entry.cause | markdown }}</div></section>{% endif %}
   {% if entry.solution %}<section><h2>해결</h2><div class="md">{{ entry.solution | markdown }}</div></section>
   {% elif entry.status == 'unresolved' %}<section><h2>해결</h2><p class="muted">아직 해결 내용이 없습니다. <a href="/entries/{{ entry.id }}/edit">추가하기</a></p></section>{% endif %}
+  {% if entry.links %}
+  <section><h2>참고 링크</h2>
+    <ul class="links">
+      {% for link in entry.links %}
+      <li><a href="{{ link.url }}" target="_blank" rel="noopener noreferrer">{{ link.title or link.url }}</a>{% if link.title %} <span class="muted">{{ link.url }}</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
 
   <div class="actions">
-    <a class="button" href="/entries/{{ entry.id }}/edit">수정</a>
-    <form method="post" action="/entries/{{ entry.id }}/delete" class="inline"
+    <a class="button primary" href="/entries/{{ entry.id }}/edit">수정</a>
+    <a class="button" href="/">목록</a>
+    <form method="post" action="/entries/{{ entry.id }}/delete" class="inline" style="margin-left:auto"
           onsubmit="return confirm('이 기록을 삭제할까요? 되돌릴 수 없습니다.');">
       <button type="submit" class="button danger">삭제</button>
     </form>
-    <a class="button ghost" href="/">목록</a>
   </div>
 </article>
 {% endblock %}

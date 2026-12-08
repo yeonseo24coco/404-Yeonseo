@@ -1,8 +1,8 @@
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.models import Entry, Tag, entry_tag
-from app.schemas import EntryIn, EntryOut
+from app.models import Entry, ReferenceLink, Tag, entry_tag
+from app.schemas import EntryIn, EntryOut, LinkIn, LinkOut
 
 MAX_TAG_LENGTH = 50
 MAX_TAGS = 20
@@ -39,6 +39,17 @@ def _delete_orphan_tags(db: Session) -> None:
     db.execute(delete(Tag).where(Tag.id.not_in(used)))
 
 
+def _build_links(links: list[LinkIn]) -> list[ReferenceLink]:
+    seen: set[str] = set()
+    result = []
+    for link in links:
+        if link.url in seen:
+            continue
+        seen.add(link.url)
+        result.append(ReferenceLink(url=link.url, title=link.title, position=len(result)))
+    return result
+
+
 def to_out(entry: Entry) -> EntryOut:
     return EntryOut(
         id=entry.id,
@@ -51,6 +62,7 @@ def to_out(entry: Entry) -> EntryOut:
         status=entry.status,
         visibility=entry.visibility,
         tags=entry.tag_names,
+        links=[LinkOut(url=link.url, title=link.title) for link in entry.links],
         created_at=entry.created_at,
         updated_at=entry.updated_at,
     )
@@ -61,9 +73,14 @@ def get_entry(db: Session, entry_id: int) -> Entry | None:
 
 
 def create_entry(db: Session, data: EntryIn) -> Entry:
-    fields = data.model_dump(exclude={"tags"})
+    fields = data.model_dump(exclude={"tags", "links", "created_at"})
     entry = Entry(**fields)
+    if data.created_at is not None:
+        # 기존 메모를 옮길 때 원래 작성일을 유지한다.
+        entry.created_at = data.created_at
+        entry.updated_at = data.created_at
     entry.tags = _resolve_tags(db, normalize_tags(data.tags))
+    entry.links = _build_links(data.links)
     db.add(entry)
     db.commit()
     db.refresh(entry)
@@ -71,9 +88,10 @@ def create_entry(db: Session, data: EntryIn) -> Entry:
 
 
 def update_entry(db: Session, entry: Entry, data: EntryIn) -> Entry:
-    for key, value in data.model_dump(exclude={"tags"}).items():
+    for key, value in data.model_dump(exclude={"tags", "links", "created_at"}).items():
         setattr(entry, key, value)
     entry.tags = _resolve_tags(db, normalize_tags(data.tags))
+    entry.links = _build_links(data.links)
     # 칸 내용이 그대로여도 수정 시각은 갱신한다(태그만 바꾼 경우 등).
     entry.updated_at = func.now()
     db.flush()
