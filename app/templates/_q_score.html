@@ -1,0 +1,1 @@
+{% if q.grade %}<span class="q-score-badge {% if q.grade.score >= 80 %}good{% elif q.grade.score >= 60 %}mid{% else %}low{% endif %}{% if q.graded_answer != q.answer %} stale{% endif %}" title="디버니 채점{% if q.graded_answer != q.answer %} (답을 고친 뒤라 예전 점수){% endif %}">{{ q.grade.score }}점</span>{% endif %}

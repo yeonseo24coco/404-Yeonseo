@@ -7,6 +7,7 @@
       <span class="q-preview" id="q-{{ q.id }}-preview">{% include "_q_preview.html" %}</span>
     </span>
     {% if q.topic %}<span class="chip">{{ q.topic }}</span>{% endif %}
+    <span class="q-score" id="q-{{ q.id }}-score">{% include "_q_score.html" %}</span>
     <span class="q-pill {{ q.status }}" id="q-{{ q.id }}-pill">{{ STATES[q.status] }}</span>
   </summary>
   <div class="q-body">
@@ -21,6 +22,12 @@
       <span class="q-count" data-q-count>{{ q.answer | replace(' ', '') | replace('\n', '') | length }}자 · 약 {{ seconds(q.answer) }}초</span>
       <span class="q-saved" id="q-{{ q.id }}-saved">{% if q.answer %}저장됨{% endif %}</span>
       <span class="q-spacer"></span>
+      <span class="htmx-indicator grading" id="q-{{ q.id }}-grading">🐰 디버니가 채점 중…</span>
+      <button type="button" class="button small grade-btn"
+              hx-post="/interview/questions/{{ q.id }}/grade"
+              hx-include="#q-{{ q.id }} textarea[name=answer]"
+              hx-target="#q-{{ q.id }}-grade" hx-indicator="#q-{{ q.id }}-grading" hx-disabled-elt="this"
+              title="디버니가 점수와 틀린 내용·빠진 핵심·빼도 되는 부분을 알려 줘요">🐰 {% if q.grade %}다시 채점{% else %}채점받기{% endif %}</button>
       {% if q.status != 'done' %}
       <button type="button" class="button primary small"
               hx-post="/interview/questions/{{ q.id }}/status" hx-vals='{"state": "done"}'
@@ -35,6 +42,7 @@
               hx-delete="/interview/questions/{{ q.id }}" hx-confirm="이 질문과 내 답을 지울까요?"
               hx-target="#q-{{ q.id }}" hx-swap="outerHTML">삭제</button>
     </div>
+    <div class="q-grade" id="q-{{ q.id }}-grade">{% if q.grade %}{% include "_q_grade.html" %}{% endif %}</div>
     <details class="q-edit">
       <summary>질문·메모 고치기</summary>
       <form hx-post="/interview/questions/{{ q.id }}/edit" hx-target="#q-{{ q.id }}" hx-swap="outerHTML" class="q-edit-form">

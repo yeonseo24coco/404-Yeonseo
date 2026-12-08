@@ -13,6 +13,7 @@ GET    /interview/questions                  목록(필터·검색은 목록 부
 POST   /interview/questions                  질문 추가 → 새 카드를 목록 맨 위에 끼움
 POST   /interview/questions/{id}/answer      답 자동 저장 → '저장됨' 표시·상태·진행률만 바꿈
 POST   /interview/questions/{id}/status      작성 중 / 완료 → 카드 다시 그림
+POST   /interview/questions/{id}/grade       디버니 채점 → 카드 안 채점 칸과 점수 배지만 바꿈
 POST   /interview/questions/{id}/edit        질문·주제·메모 고치기 → 카드 다시 그림
 DELETE /interview/questions/{id}             삭제 → 카드 없앰
 GET    /interview/questions.md               Markdown 내려받기
@@ -26,7 +27,10 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
+from app.agent.grading import GradeError, grade_answer
 from app.agent.interview_tools import RUBRIC, recent_practices
+from app.config import get_settings
+from app.routers import agent as agent_router
 from app.db import get_db
 from app.markdown_render import render_markdown
 from app.security import require_page_user, safe_next_url
@@ -217,3 +221,21 @@ def questions_md(db: Session = Depends(get_db)):
         media_type="text/markdown; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="interview-questions.md"'},
     )
+
+@router.post("/interview/questions/{qid}/grade", response_class=HTMLResponse)
+def question_grade(request: Request, qid: int, answer: str | None = Form(None), db: Session = Depends(get_db)):
+    row = _question_or_404(db, qid)
+    if answer is not None and answer != row.answer:
+        qs_svc.save_answer(db, row, answer)  # 채점 직전에 쓴 글까지 저장
+    settings = get_settings()
+    error = None
+    try:
+        result = grade_answer(db, agent_router.make_client(settings), settings, question=row.question,
+                              category=row.category, note=row.note, answer=row.answer)
+        row.grade = result.grade.model_dump()
+        row.graded_at = datetime.now(UTC)
+        row.graded_answer = row.answer
+        db.commit()
+    except GradeError as exc:
+        error = str(exc)
+    return templates.TemplateResponse(request, "_q_grade_response.html", _q_context(db, q=row, grade_error=error))

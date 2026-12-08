@@ -186,6 +186,10 @@ class InterviewQuestion(Base):
     status: Mapped[str] = mapped_column(String(16), default="todo", server_default="todo")  # todo | draft | done
     source: Mapped[str] = mapped_column(String(100), default="", server_default="")
     sort_order: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # 디버니 채점 결과(점수·틀린 내용·빠진 핵심·필요 없는 부분)와 채점한 때의 답
+    grade: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    graded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    graded_answer: Mapped[str] = mapped_column(Text, default="", server_default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

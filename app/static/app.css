@@ -724,3 +724,31 @@ textarea[data-q-answer].htmx-request { border-color: var(--accent-soft); }
   .rb .dot { padding-top: 0; color: #222; }
   .rb textarea { border: none; padding: 0; font-size: 10pt; line-height: 1.45; color: #111; }
 }
+
+/* ---------- 질문 답변 노트: 디버니 채점 ---------- */
+.q-score-badge { font: 700 12px var(--pixel); padding: .15rem .55rem; border-radius: 999px; }
+.q-score-badge.good { background: #e3f6ec; color: #1f7a4d; }
+.q-score-badge.mid { background: #fff1dc; color: #a2610b; }
+.q-score-badge.low { background: #fde8ea; color: #b4233a; }
+.q-score-badge.stale { opacity: .5; text-decoration: line-through; }
+.grading { font-size: .78rem; color: var(--accent-strong); font-weight: 600; }
+.grading.htmx-indicator { display: none; }
+.grading.htmx-request { display: inline; }
+.grade-panel { border: 1.5px solid var(--border-strong); border-left: 4px solid var(--accent); border-radius: 14px; padding: .8rem 1rem; display: flex; flex-direction: column; gap: .6rem; background: var(--surface); }
+.grade-head { display: flex; gap: .9rem; align-items: center; }
+.grade-head p { margin: .2rem 0 0; font-size: .86rem; }
+.grade-score { font: 700 30px/1 var(--pixel); flex: none; }
+.grade-score small { font-size: 12px; margin-left: 2px; }
+.grade-score.good { color: #1f7a4d; } .grade-score.mid { color: #a2610b; } .grade-score.low { color: #b4233a; }
+.grade-stale { margin: 0; font-size: .8rem; background: #fff6e8; color: #8a560e; border-radius: 8px; padding: .35rem .6rem; }
+.grade-sec h4 { margin: 0 0 .25rem; font: 700 12px var(--pixel); }
+.grade-sec ul { margin: 0; padding-left: 1.1rem; font-size: .85rem; line-height: 1.6; }
+.grade-sec q { background: #fde8ea; border-radius: 4px; padding: 0 .2rem; quotes: "“" "”"; }
+.grade-sec.wrong h4 { color: #b4233a; }
+.grade-sec.missing h4 { color: #a2610b; }
+.grade-sec.cut h4 { color: var(--muted); }
+.grade-sec.cut q { background: var(--surface-2); text-decoration: line-through; }
+.grade-sec.tips h4 { color: #1f7a4d; }
+.grade-better summary { cursor: pointer; font-weight: 700; font-size: .84rem; color: var(--accent-strong); }
+.grade-better p { font-size: .86rem; line-height: 1.7; margin: .4rem 0 0; }
+[data-theme="dark"] .grade-sec q { background: #4a1f27; }
