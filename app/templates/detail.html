@@ -4,6 +4,7 @@
 {% block content %}
 <article class="panel detail">
   <div class="eyebrow">No.{{ '%03d' % entry.id }}</div>
+  {% if entry.project %}<a class="project" href="/?project={{ entry.project | urlencode }}">{{ entry.project }}</a>{% endif %}
   <div class="detail-head">
     <h1>{{ entry.title }}</h1>
     <span class="status {{ entry.status }}">{{ STATUS_LABELS[entry.status] }}</span>

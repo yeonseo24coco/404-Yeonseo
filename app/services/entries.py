@@ -55,6 +55,7 @@ def to_out(entry: Entry) -> EntryOut:
     return EntryOut(
         id=entry.id,
         title=entry.title,
+        project=entry.project,
         symptom=entry.symptom,
         error_message=entry.error_message,
         environment=entry.environment,
@@ -117,6 +118,17 @@ def delete_entry(db: Session, entry: Entry) -> None:
     db.commit()
     for path in files:  # DB에서 지운 뒤 이미지 파일도 정리
         path.unlink(missing_ok=True)
+
+
+def list_projects(db: Session) -> list[tuple[str, int]]:
+    """쓰인 프로젝트 이름과 기록 수(많은 순). 빈 이름은 빼고."""
+    rows = db.execute(
+        select(Entry.project, func.count())
+        .where(Entry.project != "")
+        .group_by(Entry.project)
+        .order_by(func.count().desc(), Entry.project)
+    )
+    return [(name, count) for name, count in rows]
 
 
 def list_tags(db: Session) -> list[tuple[str, int]]:

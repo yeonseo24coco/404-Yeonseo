@@ -21,6 +21,16 @@
           {% endfor %}
         </select>
       </label>
+      {% if all_projects %}
+      <label>프로젝트
+        <select name="project">
+          <option value="">전체</option>
+          {% for name, count in all_projects %}
+          <option value="{{ name }}" {% if params.project == name %}selected{% endif %}>{{ name }} ({{ count }})</option>
+          {% endfor %}
+        </select>
+      </label>
+      {% endif %}
       <label>상태
         <select name="status">
           <option value="">전체</option>

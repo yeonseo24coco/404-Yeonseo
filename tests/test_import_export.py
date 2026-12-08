@@ -9,6 +9,7 @@ from app.templating import KST
 
 FULL_ENTRY = {
     "title": "docker compose up 시 5432 포트 충돌",
+    "project": "404-yeonseo",
     "symptom": "DB 컨테이너가 **바로 종료**됨",
     "error_message": "bind: address already in use\n```\n백틱이 들어간 로그\n```",
     "environment": "Windows 11",
@@ -19,7 +20,7 @@ FULL_ENTRY = {
     "links": [{"url": "https://docs.docker.com/compose/", "title": "Compose 문서"}],
 }
 
-FIELDS = ("title", "symptom", "error_message", "environment", "cause", "solution", "status", "tags", "links")
+FIELDS = ("title", "project", "symptom", "error_message", "environment", "cause", "solution", "status", "tags", "links")
 
 
 def test_created_at_kept_on_create_ignored_on_update(auth_client):

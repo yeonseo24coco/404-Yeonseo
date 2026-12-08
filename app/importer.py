@@ -61,6 +61,7 @@ def plan_import(
     extra_tags: list[str] = (),
     skip_existing: bool = True,
     use_mtime: bool = True,
+    default_project: str = "",
 ) -> ImportReport:
     report = ImportReport()
     seen = existing_titles(client) if skip_existing else set()
@@ -73,6 +74,8 @@ def plan_import(
             item.action, item.reason = "error", f"파일을 읽을 수 없음: {exc}"
             continue
         item.parsed.tags = list(dict.fromkeys([*item.parsed.tags, *extra_tags]))
+        if default_project and not item.parsed.project:
+            item.parsed.project = default_project
         if skip_existing and item.parsed.title in seen:
             item.action, item.reason = "skip", "같은 제목의 기록이 이미 있음"
             continue
@@ -112,7 +115,7 @@ def format_report(report: ImportReport, applied: bool) -> str:
         created = p.created_at.astimezone(KST).strftime("%Y-%m-%d") if p.created_at else "-"
         lines.append(f"{mark} {item.path.name} → {p.title}")
         lines.append(
-            f"    상태={payload['status']} 작성일={created} 태그={payload['tags'] or '-'}"
+            f"    프로젝트={payload['project'] or '-'} 상태={payload['status']} 작성일={created} 태그={payload['tags'] or '-'}"
             f" 링크={len(payload['links'])}개 채운 칸={filled or '-'}"
         )
         if p.unmatched_sections:

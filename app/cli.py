@@ -153,6 +153,7 @@ def import_markdown(args: argparse.Namespace) -> None:
             extra_tags=args.tag or [],
             skip_existing=not args.allow_duplicates,
             use_mtime=not args.no_mtime,
+            default_project=(args.project or "").strip(),
         )
         if args.apply:
             apply_import(client, report)
@@ -177,6 +178,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--url", default="http://127.0.0.1:8000", help="앱 주소")
     p.add_argument("--apply", action="store_true", help="미리보기 대신 실제로 등록")
     p.add_argument("--tag", action="append", help="모든 기록에 붙일 태그(여러 번 사용 가능)")
+    p.add_argument("--project", help="메모에 프로젝트가 없을 때 넣을 프로젝트 이름")
     p.add_argument("--allow-duplicates", action="store_true", help="같은 제목이 있어도 등록")
     p.add_argument("--no-mtime", action="store_true", help="작성일이 없을 때 파일 수정 시각을 쓰지 않음")
 

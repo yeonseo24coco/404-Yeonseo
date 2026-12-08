@@ -4,6 +4,7 @@
   <button type="button" class="button ghost" data-preview-close>닫기</button>
 </div>
 <div class="detail">
+  {% if form.project %}<span class="project">{{ form.project }}</span>{% endif %}
   <h1>{{ form.title or "(제목 없음)" }}</h1>
   {% if form.symptom %}<section><h2>증상</h2><div class="md">{{ form.symptom | markdown }}</div></section>{% endif %}
   {% if form.error_message %}<section><h2>오류 메시지</h2><pre class="error-message">{{ form.error_message }}</pre></section>{% endif %}

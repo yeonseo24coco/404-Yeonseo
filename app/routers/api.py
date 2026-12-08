@@ -6,7 +6,16 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import Attachment
 from app.services.attachments import AttachmentError, add_attachments, delete_attachment, read_upload
-from app.schemas import EntryIn, EntryListOut, EntryOut, RelatedOut, SearchHitOut, Status, TagOut
+from app.schemas import (
+    EntryIn,
+    EntryListOut,
+    EntryOut,
+    ProjectOut,
+    RelatedOut,
+    SearchHitOut,
+    Status,
+    TagOut,
+)
 from app.security import require_api_user
 from app.services import entries as svc
 from app.services.related import related_entries
@@ -26,6 +35,7 @@ def _get_or_404(db: Session, entry_id: int):
 def list_entries(
     q: str = "",
     tag: list[str] = Query(default_factory=list),
+    project: str | None = None,
     status_: Status | None = Query(None, alias="status"),
     date_from: date | None = None,
     date_to: date | None = None,
@@ -37,6 +47,7 @@ def list_entries(
     params = SearchParams(
         q=q,
         tags=tuple(svc.normalize_tags(tag)),
+        project=project.strip() if project else None,
         status=status_,
         date_from=date_from,
         date_to=date_to,
@@ -116,3 +127,8 @@ def remove_attachment(attachment_id: int, db: Session = Depends(get_db)):
 @router.get("/tags", response_model=list[TagOut])
 def list_tags(db: Session = Depends(get_db)):
     return [TagOut(name=n, count=c) for n, c in svc.list_tags(db)]
+
+
+@router.get("/projects", response_model=list[ProjectOut])
+def list_projects(db: Session = Depends(get_db)):
+    return [ProjectOut(name=n, count=c) for n, c in svc.list_projects(db)]

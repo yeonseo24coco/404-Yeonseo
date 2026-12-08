@@ -22,7 +22,7 @@ VISIBILITIES = ("private", "public")
 # - search_text: 모든 칸을 이어 붙인 텍스트. pg_trgm GIN 인덱스로 한글·영어 부분 일치(ILIKE)를 빠르게 한다.
 # - search_tsv: 'simple' 설정의 tsvector. 제목(A) > 오류 메시지(B) > 나머지(C) 가중치로 랭킹 보조에 쓴다.
 SEARCH_TEXT_SQL = (
-    "title || ' ' || symptom || ' ' || error_message || ' ' || environment"
+    "title || ' ' || project || ' ' || symptom || ' ' || error_message || ' ' || environment"
     " || ' ' || cause || ' ' || solution"
 )
 SEARCH_TSV_SQL = (
@@ -92,6 +92,8 @@ class Entry(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     title: Mapped[str] = mapped_column(String(200))
+    # 오류가 난 프로젝트 이름(예: 404-yeonseo). 비워도 된다.
+    project: Mapped[str] = mapped_column(String(100), default="", server_default="")
     # 템플릿 칸. 비워도 저장되도록 기본값은 빈 문자열.
     symptom: Mapped[str] = mapped_column(Text, default="", server_default="")
     error_message: Mapped[str] = mapped_column(Text, default="", server_default="")

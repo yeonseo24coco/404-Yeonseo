@@ -13,6 +13,14 @@
              placeholder="예: docker compose up 시 5432 포트 충돌">
     </label>
 
+    <label>프로젝트 <span class="hint">어느 프로젝트에서 난 오류인가요? 전에 쓴 이름이 자동완성돼요</span>
+      <input name="project" value="{{ form.project }}" maxlength="100" list="project-list" autocomplete="off"
+             placeholder="예: 404-yeonseo">
+      <datalist id="project-list">
+        {% for name in project_choices %}<option value="{{ name }}">{% endfor %}
+      </datalist>
+    </label>
+
     <div class="row-2">
       <label>상태
         <select name="status">

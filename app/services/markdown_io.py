@@ -85,6 +85,7 @@ def _fence_for(text: str) -> str:
 def entry_to_markdown(entry: Entry) -> str:
     meta = {
         "title": entry.title,
+        **({"project": entry.project} if entry.project else {}),
         "status": entry.status,
         "visibility": entry.visibility,
         "tags": entry.tag_names,
@@ -160,6 +161,7 @@ class ParsedEntry:
     """Markdown 파일 하나를 읽은 결과. to_payload()가 API에 보낼 JSON."""
 
     title: str
+    project: str = ""
     symptom: str = ""
     error_message: str = ""
     environment: str = ""
@@ -179,6 +181,7 @@ class ParsedEntry:
             status = "resolved" if self.solution.strip() else "unresolved"
         payload = {
             "title": self.title[:200],
+            "project": self.project.strip()[:100],
             "symptom": self.symptom.strip(),
             "error_message": self.error_message.strip(),
             "environment": self.environment.strip(),
@@ -329,6 +332,7 @@ def parse_markdown(text: str, fallback_title: str, fallback_created: datetime | 
 
     return ParsedEntry(
         title=title or fallback_title,
+        project=str(meta.get("project") or meta.get("프로젝트") or "").strip(),
         symptom=symptom,
         error_message=_strip_single_fence(joined(sections["error_message"])),
         environment=joined(sections["environment"]),

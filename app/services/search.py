@@ -27,6 +27,7 @@ SNIPPET_FIELDS = ("error_message", "symptom", "cause", "solution", "environment"
 class SearchParams:
     q: str = ""
     tags: tuple[str, ...] = ()
+    project: str | None = None
     status: str | None = None
     date_from: date | None = None
     date_to: date | None = None
@@ -76,6 +77,8 @@ def search_entries(db: Session, params: SearchParams) -> SearchResult:
         )
     for tag in params.tags:
         conditions.append(Entry.tags.any(Tag.name == tag))
+    if params.project:
+        conditions.append(Entry.project == params.project)
     if params.status:
         conditions.append(Entry.status == params.status)
     if params.date_from:

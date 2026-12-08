@@ -16,6 +16,7 @@
       <span class="status {{ hit.entry.status }}">{{ STATUS_LABELS[hit.entry.status] }}</span>
       <span class="num">No.{{ '%03d' % hit.entry.id }}</span>
     </div>
+    {% if hit.entry.project %}<a class="project" href="/?project={{ hit.entry.project | urlencode }}">{{ hit.entry.project }}</a>{% endif %}
     <a class="title" href="/entries/{{ hit.entry.id }}">{{ hit.title_html }}</a>
     {% if hit.snippet_html %}<p class="snippet">{{ hit.snippet_html }}</p>{% endif %}
     <div class="card-bottom">

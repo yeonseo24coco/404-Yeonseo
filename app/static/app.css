@@ -228,6 +228,15 @@ textarea { resize: vertical; }
   padding: .05rem .6rem; border-radius: 999px; background: transparent;
 }
 .chip::before { content: "#"; opacity: .55; margin-right: 1px; }
+/* 프로젝트: 폴더 아이콘 + 이름 (태그와 구분) */
+.project {
+  position: relative; z-index: 1; align-self: flex-start; display: inline-flex; align-items: center; gap: .3rem;
+  font: 400 11px/1.6 var(--pixel); color: var(--text); background: var(--surface-2);
+  border: 1px solid var(--border-strong); padding: .05rem .55rem; border-radius: 6px;
+}
+.project::before { content: "▣"; color: var(--accent); font-size: 10px; }
+.project:hover { border-color: var(--accent); color: var(--accent-strong); }
+.detail > .project { margin-bottom: .5rem; }
 .chip:hover { background: var(--accent-soft); color: var(--accent-strong); }
 .date { font: 400 11px/1.4 var(--pixel); color: var(--muted); white-space: nowrap; }
 

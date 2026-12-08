@@ -30,7 +30,7 @@ from app.templating import format_kst, templates
 
 router = APIRouter(dependencies=[Depends(require_page_user)])
 
-ENTRY_FIELDS = ("title", "symptom", "error_message", "environment", "cause", "solution")
+ENTRY_FIELDS = ("title", "project", "symptom", "error_message", "environment", "cause", "solution")
 
 
 def _parse_date(value: str | None) -> date | None:
@@ -55,6 +55,7 @@ def index(request: Request, db: Session = Depends(get_db)):
     params = SearchParams(
         q=qp.get("q", "").strip(),
         tags=tuple(svc.normalize_tags(qp.getlist("tag"))),
+        project=qp.get("project", "").strip() or None,
         status=status_value,
         date_from=_parse_date(qp.get("date_from")),
         date_to=_parse_date(qp.get("date_to")),
@@ -66,6 +67,7 @@ def index(request: Request, db: Session = Depends(get_db)):
         "params": params,
         "result": result,
         "all_tags": svc.list_tags(db),
+        "all_projects": svc.list_projects(db),
     }
     # HTMX 요청이면 결과 목록 조각만 돌려준다(실시간 검색).
     template = "_results.html" if request.headers.get("hx-request") else "list.html"
@@ -84,6 +86,7 @@ def _form_context(
         "error": error,
         "entry_id": entry_id,
         "tag_choices": choices,
+        "project_choices": [name for name, _ in svc.list_projects(db)],
         "attachments": list(attachments),
         "max_images": MAX_PER_ENTRY,
     }
@@ -124,6 +127,8 @@ async def _read_form(request: Request) -> tuple[dict, EntryIn | None, str | None
             msg = "제목을 입력하세요."
         elif field == "links":
             msg = "참고 링크는 http:// 또는 https:// 주소여야 하고, 20개까지 넣을 수 있습니다."
+        elif field == "project":
+            msg = "프로젝트 이름은 100자 이하로 써 주세요."
         else:
             msg = f"입력값을 확인하세요: {field}"
         return form, None, msg

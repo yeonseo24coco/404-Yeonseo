@@ -99,7 +99,8 @@ def _plain(snippet_html: str) -> str:
 def _entry_markdown(api: YeonseoApi, e: dict) -> str:
     lines = [
         f"# {e['title']}",
-        f"- 번호: {e['id']} · 상태: {STATUS_LABELS[e['status']]} · 태그: {', '.join(e['tags']) or '-'}",
+        f"- 번호: {e['id']} · 프로젝트: {e.get('project') or '-'} · 상태: {STATUS_LABELS[e['status']]}"
+        f" · 태그: {', '.join(e['tags']) or '-'}",
         f"- 작성: {e['created_at'][:10]} · 수정: {e['updated_at'][:10]} · 웹에서 보기: {api.entry_url(e['id'])}",
     ]
     for key, title in FIELD_TITLES.items():
@@ -115,9 +116,16 @@ def _entry_markdown(api: YeonseoApi, e: dict) -> str:
 
 
 def search_entries_impl(
-    api: YeonseoApi, query: str, tag: str | None = None, status: str | None = None, limit: int = 5
+    api: YeonseoApi,
+    query: str,
+    tag: str | None = None,
+    status: str | None = None,
+    limit: int = 5,
+    project: str | None = None,
 ) -> str:
     params: dict = {"q": query, "limit": max(1, min(limit, 20))}
+    if project:
+        params["project"] = project
     if tag:
         params["tag"] = tag
     if status:
@@ -134,7 +142,9 @@ def search_entries_impl(
     for item in data["items"]:
         e = item["entry"]
         out.append(
-            f"\n[{e['id']}] {e['title']} ({STATUS_LABELS[e['status']]}, 태그: {', '.join(e['tags']) or '-'})"
+            f"\n[{e['id']}] {e['title']} ({STATUS_LABELS[e['status']]},"
+            + (f" 프로젝트: {e['project']}," if e.get("project") else "")
+            + f" 태그: {', '.join(e['tags']) or '-'})"
         )
         snippet = _plain(item["snippet_html"])
         if snippet:
@@ -167,9 +177,11 @@ def create_entry_impl(
     tags: list[str] | None = None,
     links: list[dict] | None = None,
     status: str | None = None,
+    project: str = "",
 ) -> str:
     payload = {
         "title": title,
+        "project": project,
         "symptom": symptom,
         "error_message": error_message,
         "environment": environment,
@@ -195,7 +207,7 @@ def add_solution_impl(
         return f"{old}\n\n{new}" if old else new
 
     payload = {
-        key: e[key] for key in ("title", "symptom", "error_message", "environment", "visibility")
+        key: e[key] for key in ("title", "project", "symptom", "error_message", "environment", "visibility")
     } | {
         "cause": merged(e["cause"], cause),
         "solution": merged(e["solution"], solution),
@@ -218,6 +230,8 @@ server = MCPServer(
         "사용자의 개인 트러블슈팅 기록(404 Yeonseo)입니다. 사용자가 오류를 만나면 먼저 search_entries로 "
         "오류 메시지의 핵심 단어(예외 이름, 'Connection refused', 한국어 키워드)를 검색하고, 찾은 기록은 "
         "get_entry로 읽어 근거(기록 번호와 링크)와 함께 답하세요. 기록이 없으면 없다고 말하세요. "
+        "기록에는 오류가 난 프로젝트(project)가 있습니다. 저장할 때는 지금 작업 중인 저장소·폴더 이름을 "
+        "프로젝트로 제안하세요. "
         "기록을 저장·수정하는 도구는 반드시 사용자에게 초안을 보여 주고 확인을 받은 뒤 호출하세요."
     ),
 )
@@ -247,11 +261,13 @@ def search_entries(
     tag: str | None = None,
     status: Literal["resolved", "unresolved"] | None = None,
     limit: int = 5,
+    project: str | None = None,
 ) -> str:
-    """내 트러블슈팅 기록을 키워드로 검색한다. 공백으로 나눈 모든 단어가 제목·본문·태그 어딘가에 있어야 일치한다.
+    """내 트러블슈팅 기록을 키워드로 검색한다. 공백으로 나눈 모든 단어가 제목·프로젝트·본문·태그 어딘가에 있어야 일치한다.
     긴 스택트레이스 전체 대신 예외 이름이나 핵심 문구(예: 'NullPointerException', 'address already in use', '포트 충돌')를 넣는다.
-    tag: 태그 이름으로 거르기, status: resolved(해결) / unresolved(미해결), limit: 최대 결과 수(1~20)."""
-    return _run(search_entries_impl, query, tag=tag, status=status, limit=limit)
+    tag: 태그 이름으로 거르기, status: resolved(해결) / unresolved(미해결), limit: 최대 결과 수(1~20),
+    project: 프로젝트 이름으로 거르기(정확히 같은 이름). 다른 프로젝트의 같은 오류도 도움이 되니 보통은 비워 둔다."""
+    return _run(search_entries_impl, query, tag=tag, status=status, limit=limit, project=project)
 
 
 @server.tool(
@@ -277,14 +293,16 @@ def create_entry(
     tags: list[str] | None = None,
     links: list[dict] | None = None,
     status: Literal["resolved", "unresolved"] | None = None,
+    project: str = "",
 ) -> str:
     """새 트러블슈팅 기록을 저장한다. 호출 전에 반드시 사용자에게 저장할 초안 전체를 보여 주고 명시적인 확인을 받는다.
     오류 메시지·환경에서 비밀번호, API 키, 토큰, 개인 경로 같은 민감정보는 지우거나 '***'로 가린다.
-    title만 필수. tags: 소문자 짧은 단어(예: ['docker', 'postgres']). links: [{'url': 'https://…', 'title': '…'}].
+    title만 필수. project: 오류가 난 프로젝트 이름(보통 지금 작업 중인 저장소·폴더 이름, 예: '404-yeonseo').
+    tags: 소문자 짧은 단어(예: ['docker', 'postgres']). links: [{'url': 'https://…', 'title': '…'}].
     status를 생략하면 solution이 있으면 resolved, 없으면 unresolved."""
     return _run(
         create_entry_impl, title, symptom=symptom, error_message=error_message, environment=environment,
-        cause=cause, solution=solution, tags=tags, links=links, status=status,
+        cause=cause, solution=solution, tags=tags, links=links, status=status, project=project,
     )
 
 

@@ -30,6 +30,7 @@ class LinkIn(BaseModel):
 
 class EntryIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
+    project: str = Field(default="", max_length=100)
     symptom: str = ""
     error_message: str = ""
     environment: str = ""
@@ -50,6 +51,11 @@ class EntryIn(BaseModel):
             raise ValueError("제목은 비워 둘 수 없습니다")
         return v
 
+    @field_validator("project")
+    @classmethod
+    def normalize_project(cls, v: str) -> str:
+        return " ".join(v.split())  # 앞뒤·중복 공백 정리(대소문자는 그대로)
+
 
 class LinkOut(BaseModel):
     url: str
@@ -67,6 +73,7 @@ class AttachmentOut(BaseModel):
 class EntryOut(BaseModel):
     id: int
     title: str
+    project: str = ""
     symptom: str
     error_message: str
     environment: str
@@ -102,6 +109,11 @@ class RelatedOut(BaseModel):
 
 
 class TagOut(BaseModel):
+    name: str
+    count: int
+
+
+class ProjectOut(BaseModel):
     name: str
     count: int
 
