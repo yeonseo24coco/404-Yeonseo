@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}로그인 · 404 Yeonseo{% endblock %}
+{% block nav %}{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>로그인</h1>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <form method="post" action="/login" class="stack">
+    <input type="hidden" name="next" value="{{ next }}">
+    <label>아이디
+      <input name="username" autocomplete="username" required autofocus>
+    </label>
+    <label>비밀번호
+      <input name="password" type="password" autocomplete="current-password" required>
+    </label>
+    <button type="submit" class="button primary">로그인</button>
+  </form>
+</section>
+{% endblock %}

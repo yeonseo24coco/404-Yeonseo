@@ -1,0 +1,22 @@
+<p class="muted">{{ result.total }}건</p>
+{% if not result.hits %}
+  <p class="empty">
+    {% if params.q %}"{{ params.q }}"에 해당하는 기록이 없습니다.{% else %}아직 기록이 없습니다.{% endif %}
+    <a href="/entries/new">새 기록 쓰기</a>
+  </p>
+{% endif %}
+<ul class="results">
+  {% for hit in result.hits %}
+  <li class="card">
+    <div class="row">
+      <a class="title" href="/entries/{{ hit.entry.id }}">{{ hit.title_html }}</a>
+      <span class="badge {{ hit.entry.status }}">{{ STATUS_LABELS[hit.entry.status] }}</span>
+    </div>
+    {% if hit.snippet_html %}<p class="snippet">{{ hit.snippet_html }}</p>{% endif %}
+    <div class="meta">
+      {% for t in hit.entry.tag_names %}<a class="tag" href="/?tag={{ t | urlencode }}">#{{ t }}</a>{% endfor %}
+      <span class="muted">수정 {{ hit.entry.updated_at | kst('%Y-%m-%d') }}</span>
+    </div>
+  </li>
+  {% endfor %}
+</ul>

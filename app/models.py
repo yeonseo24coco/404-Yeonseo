@@ -1,0 +1,99 @@
+from datetime import datetime
+
+from sqlalchemy import (
+    CheckConstraint,
+    Column,
+    Computed,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Table,
+    Text,
+    func,
+)
+from sqlalchemy.dialects.postgresql import TSVECTOR
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+STATUSES = ("unresolved", "resolved")
+VISIBILITIES = ("private", "public")
+
+# 검색용 생성 컬럼(generated column). 실제 정의는 migrations/versions/0001_initial.py 와 같아야 한다.
+# - search_text: 모든 칸을 이어 붙인 텍스트. pg_trgm GIN 인덱스로 한글·영어 부분 일치(ILIKE)를 빠르게 한다.
+# - search_tsv: 'simple' 설정의 tsvector. 제목(A) > 오류 메시지(B) > 나머지(C) 가중치로 랭킹 보조에 쓴다.
+SEARCH_TEXT_SQL = (
+    "title || ' ' || symptom || ' ' || error_message || ' ' || environment"
+    " || ' ' || cause || ' ' || solution"
+)
+SEARCH_TSV_SQL = (
+    "setweight(to_tsvector('simple'::regconfig, title), 'A')"
+    " || setweight(to_tsvector('simple'::regconfig, error_message), 'B')"
+    " || setweight(to_tsvector('simple'::regconfig, symptom || ' ' || environment"
+    " || ' ' || cause || ' ' || solution), 'C')"
+)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+entry_tag = Table(
+    "entry_tag",
+    Base.metadata,
+    Column("entry_id", ForeignKey("entry.id", ondelete="CASCADE"), primary_key=True),
+    Column("tag_id", ForeignKey("tag.id", ondelete="CASCADE"), primary_key=True),
+)
+
+
+class User(Base):
+    # "user"는 PostgreSQL 예약어라 app_user로 둔다.
+    __tablename__ = "app_user"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    username: Mapped[str] = mapped_column(String(50), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class Tag(Base):
+    __tablename__ = "tag"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(50), unique=True)
+
+
+class Entry(Base):
+    __tablename__ = "entry"
+    __table_args__ = (
+        CheckConstraint(f"status IN {STATUSES}", name="entry_status_check"),
+        CheckConstraint(f"visibility IN {VISIBILITIES}", name="entry_visibility_check"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    # 템플릿 칸. 비워도 저장되도록 기본값은 빈 문자열.
+    symptom: Mapped[str] = mapped_column(Text, default="", server_default="")
+    error_message: Mapped[str] = mapped_column(Text, default="", server_default="")
+    environment: Mapped[str] = mapped_column(Text, default="", server_default="")
+    cause: Mapped[str] = mapped_column(Text, default="", server_default="")
+    solution: Mapped[str] = mapped_column(Text, default="", server_default="")
+    status: Mapped[str] = mapped_column(String(20), default="unresolved", server_default="unresolved")
+    visibility: Mapped[str] = mapped_column(String(20), default="private", server_default="private")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+    search_text: Mapped[str] = mapped_column(Text, Computed(SEARCH_TEXT_SQL, persisted=True))
+    search_tsv: Mapped[str] = mapped_column(TSVECTOR, Computed(SEARCH_TSV_SQL, persisted=True))
+
+    tags: Mapped[list[Tag]] = relationship(
+        secondary=entry_tag, order_by=Tag.name, lazy="selectin"
+    )
+
+    @property
+    def tag_names(self) -> list[str]:
+        return [t.name for t in self.tags]

@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: yeonseo
+      POSTGRES_PASSWORD: yeonseo  # 로컬 개발 전용. 이 PC에서만 접속 가능(127.0.0.1)
+      POSTGRES_DB: yeonseo
+      # C 로케일이면 pg_trgm이 한글을 단어 문자로 못 볼 수 있어 C.UTF-8로 만든다.
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C.UTF-8"
+    ports:
+      # 직접 설치한 PostgreSQL(5432)과 겹치지 않게 5433으로 연다.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      # postgres 18 이미지부터는 /var/lib/postgresql 에 볼륨을 붙인다.
+      - pgdata:/var/lib/postgresql
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U yeonseo -d yeonseo"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://yeonseo:yeonseo@db:5432/yeonseo
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me}
+      COOKIE_SECURE: "false"
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
