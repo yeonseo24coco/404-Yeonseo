@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ entry.title }} · 404 Yeonseo{% endblock %}
+{% block content %}
+<article class="card">
+  <div class="row">
+    <h1>{{ entry.title }}</h1>
+    <span class="badge {{ entry.status }}">{{ STATUS_LABELS[entry.status] }}</span>
+  </div>
+  <div class="meta">
+    {% for t in entry.tag_names %}<a class="tag" href="/?tag={{ t | urlencode }}">#{{ t }}</a>{% endfor %}
+    <span class="muted">{{ VISIBILITY_LABELS[entry.visibility] }} · 작성 {{ entry.created_at | kst }} · 수정 {{ entry.updated_at | kst }}</span>
+  </div>
+
+  {% if entry.symptom %}<section><h2>증상</h2><div class="md">{{ entry.symptom | markdown }}</div></section>{% endif %}
+  {% if entry.error_message %}<section><h2>오류 메시지</h2><pre class="error-message">{{ entry.error_message }}</pre></section>{% endif %}
+  {% if entry.environment %}<section><h2>환경</h2><div class="md">{{ entry.environment | markdown }}</div></section>{% endif %}
+  {% if entry.cause %}<section><h2>원인</h2><div class="md">{{ entry.cause | markdown }}</div></section>{% endif %}
+  {% if entry.solution %}<section><h2>해결</h2><div class="md">{{ entry.solution | markdown }}</div></section>
+  {% elif entry.status == 'unresolved' %}<section><h2>해결</h2><p class="muted">아직 해결 내용이 없습니다. <a href="/entries/{{ entry.id }}/edit">추가하기</a></p></section>{% endif %}
+
+  <div class="actions">
+    <a class="button" href="/entries/{{ entry.id }}/edit">수정</a>
+    <form method="post" action="/entries/{{ entry.id }}/delete" class="inline"
+          onsubmit="return confirm('이 기록을 삭제할까요? 되돌릴 수 없습니다.');">
+      <button type="submit" class="button danger">삭제</button>
+    </form>
+    <a class="button ghost" href="/">목록</a>
+  </div>
+</article>
+{% endblock %}

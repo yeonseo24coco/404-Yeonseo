@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}404 Yeonseo{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='app.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', path='pygments.css') }}">
+  <script src="https://unpkg.com/htmx.org@2.0.4" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">404 <span>Yeonseo</span></a>
+    {% block nav %}
+    <nav>
+      <a class="button primary" href="/entries/new">+ 새 기록</a>
+      <form method="post" action="/logout" class="inline">
+        <button type="submit" class="button ghost">로그아웃</button>
+      </form>
+    </nav>
+    {% endblock %}
+  </header>
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
