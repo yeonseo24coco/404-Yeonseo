@@ -264,6 +264,13 @@ pre.error-message { white-space: pre-wrap; word-break: break-all; background: va
 .links li { margin: .25rem 0; }
 .links li::marker { color: var(--accent); }
 
+/* ---------- mascot: 디버니 (도트 토끼) ---------- */
+.mascot { image-rendering: pixelated; display: block; }
+.mascot-login { width: 88px; height: 88px; margin: -4.4rem auto .6rem; filter: drop-shadow(0 6px 10px var(--accent-ring)); }
+.mascot-empty { width: 80px; height: 80px; margin: 0 auto .6rem; display: inline-block; }
+.narrow { text-align: left; }
+.narrow .mascot-login + .eyebrow { margin-top: 0; }
+
 /* ---------- tag picker (form) ---------- */
 .field { display: flex; flex-direction: column; gap: .4rem; }
 .tag-picker { position: relative; }

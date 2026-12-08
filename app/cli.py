@@ -4,9 +4,13 @@
     python -m app.cli create-user <아이디> --password-stdin # 표준입력에서 비밀번호 한 줄
     python -m app.cli export-md <폴더>                     # 모든 기록을 Markdown 파일로 저장
     python -m app.cli import-md <파일|폴더>... --username <아이디> [--apply]
+    python -m app.cli create-token <아이디> --name claude-code [--write-env]
+    python -m app.cli list-tokens <아이디>
+    python -m app.cli revoke-token <아이디> <토큰 번호>
 
 create-user: 같은 아이디가 있으면 비밀번호만 바꾼다(비밀번호 재설정 용도).
 import-md: 기본은 미리보기. 실행 중인 앱(--url)의 API로 등록한다.
+create-token: MCP 서버용 API 토큰. 원문은 한 번만 보여 준다. --write-env면 .env의 YEONSEO_API_TOKEN에 저장.
 """
 
 import argparse
@@ -21,6 +25,8 @@ from app.models import User
 from app.security import hash_password
 
 MIN_PASSWORD_LENGTH = 8
+ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
+ENV_TOKEN_KEY = "YEONSEO_API_TOKEN"
 
 
 def _read_password(from_stdin: bool, confirm: bool = True) -> str:
@@ -53,6 +59,62 @@ def create_user(username: str, password: str) -> str:
             action = "비밀번호 변경"
         db.commit()
     return action
+
+
+def _get_user(db, username: str) -> User:
+    user = db.scalar(select(User).where(User.username == username))
+    if user is None:
+        sys.exit(f"계정 '{username}'이 없습니다.")
+    return user
+
+
+def write_env_value(env_file: Path, key: str, value: str) -> None:
+    """.env에서 key 줄을 바꾸거나, 없으면 끝에 추가한다(다른 줄은 그대로)."""
+    lines = env_file.read_text(encoding="utf-8").splitlines() if env_file.exists() else []
+    new_line = f"{key}={value}"
+    for i, line in enumerate(lines):
+        if line.split("=", 1)[0].strip() == key:
+            lines[i] = new_line
+            break
+    else:
+        lines += ["", "# MCP 서버가 API를 부를 때 쓰는 개인 토큰 (python -m app.cli create-token 으로 발급)", new_line]
+    env_file.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
+def create_token_cmd(username: str, name: str, write_env: bool) -> None:
+    from app.services.tokens import create_token
+
+    with SessionLocal() as db:
+        row, raw = create_token(db, _get_user(db, username), name)
+    print(f"토큰 #{row.id} '{row.name}' 발급 완료.")
+    if write_env:
+        write_env_value(ENV_FILE, ENV_TOKEN_KEY, raw)
+        print(f"{ENV_FILE} 의 {ENV_TOKEN_KEY} 에 저장했습니다. (화면에는 표시하지 않음)")
+    else:
+        print("아래 토큰은 지금 한 번만 보입니다. 안전한 곳에 보관하세요:")
+        print(raw)
+
+
+def list_tokens_cmd(username: str) -> None:
+    from app.services.tokens import list_tokens
+    from app.templating import format_kst
+
+    with SessionLocal() as db:
+        rows = list_tokens(db, _get_user(db, username))
+    if not rows:
+        print("발급한 토큰이 없습니다.")
+    for r in rows:
+        state = f"폐기됨 {format_kst(r.revoked_at)}" if r.revoked_at else "사용 가능"
+        used = format_kst(r.last_used_at) if r.last_used_at else "-"
+        print(f"#{r.id} {r.name} ({r.prefix}…) 발급 {format_kst(r.created_at)} · 마지막 사용 {used} · {state}")
+
+
+def revoke_token_cmd(username: str, token_id: int) -> None:
+    from app.services.tokens import revoke_token
+
+    with SessionLocal() as db:
+        ok = revoke_token(db, _get_user(db, username), token_id)
+    print(f"토큰 #{token_id} 폐기 완료." if ok else f"토큰 #{token_id}을 찾을 수 없거나 이미 폐기됐습니다.")
 
 
 def export_markdown(out_dir: Path) -> int:
@@ -116,6 +178,18 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--allow-duplicates", action="store_true", help="같은 제목이 있어도 등록")
     p.add_argument("--no-mtime", action="store_true", help="작성일이 없을 때 파일 수정 시각을 쓰지 않음")
 
+    p = sub.add_parser("create-token", help="MCP 서버용 API 토큰을 발급한다")
+    p.add_argument("username")
+    p.add_argument("--name", default="claude-code", help="토큰 이름(용도)")
+    p.add_argument("--write-env", action="store_true", help="화면에 출력하지 않고 .env에 저장")
+
+    p = sub.add_parser("list-tokens", help="발급한 API 토큰 목록")
+    p.add_argument("username")
+
+    p = sub.add_parser("revoke-token", help="API 토큰을 폐기한다")
+    p.add_argument("username")
+    p.add_argument("token_id", type=int)
+
     args = parser.parse_args(argv)
 
     if args.command == "create-user":
@@ -129,6 +203,12 @@ def main(argv: list[str] | None = None) -> None:
         print(f"{count}건을 {args.out_dir} 에 저장했습니다.")
     elif args.command == "import-md":
         import_markdown(args)
+    elif args.command == "create-token":
+        create_token_cmd(args.username, args.name, args.write_env)
+    elif args.command == "list-tokens":
+        list_tokens_cmd(args.username)
+    elif args.command == "revoke-token":
+        revoke_token_cmd(args.username, args.token_id)
 
 
 if __name__ == "__main__":

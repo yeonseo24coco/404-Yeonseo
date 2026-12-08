@@ -140,6 +140,16 @@ def test_title_match_ranks_above_body_match(auth_client, seeded):
     assert titles(result)[:2] == ["docker compose up 시 5432 포트 충돌", "DB 연결 안 됨"]
 
 
+def test_tag_names_are_searchable(auth_client):
+    auth_client.post("/api/entries", json={"title": "태그로만 찾는 기록", "tags": ["kubernetes"]})
+    auth_client.post("/api/entries", json={"title": "본문에 kubernetes 있음"})
+    auth_client.post("/api/entries", json={"title": "관계없는 기록", "tags": ["docker"]})
+    result = search(auth_client, q="kube")
+    assert set(titles(result)) == {"태그로만 찾는 기록", "본문에 kubernetes 있음"}
+    # 여러 단어: 한 단어는 태그, 다른 단어는 본문이어도 된다
+    assert titles(search(auth_client, q="kubernetes 태그로만")) == ["태그로만 찾는 기록"]
+
+
 def test_like_wildcards_are_literal(auth_client, seeded):
     assert search(auth_client, q="%")["total"] == 0
     assert search(auth_client, q="_")["total"] == 0

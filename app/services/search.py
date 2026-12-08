@@ -1,6 +1,6 @@
 """LLM 없이 PostgreSQL만으로 하는 검색.
 
-- 일치 조건: 검색어를 공백으로 나눈 모든 단어가 기록 어딘가에 부분 일치(ILIKE)해야 한다.
+- 일치 조건: 검색어를 공백으로 나눈 모든 단어가 기록 어딘가(본문 또는 태그 이름)에 부분 일치(ILIKE)해야 한다.
   search_text 컬럼에 pg_trgm GIN 인덱스가 있어 한글("포트 충돌")·영어("NullPointer") 모두 인덱스를 탄다.
   (3글자 미만 단어는 trigram 인덱스를 못 써서 전체 스캔이 되지만, 수천 건 규모에선 문제없다.)
 - 랭킹: 제목 일치(3) > 오류 메시지 일치(2) > 본문 일치(1) 점수에, tsvector('simple') ts_rank를
@@ -13,7 +13,7 @@ from datetime import date, timedelta
 from typing import Literal
 
 from markupsafe import Markup, escape
-from sqlalchemy import and_, case, func, literal_column, select
+from sqlalchemy import and_, case, func, literal_column, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import Entry, Tag
@@ -69,8 +69,11 @@ def search_entries(db: Session, params: SearchParams) -> SearchResult:
     patterns = [_like(t) for t in terms]
 
     conditions = []
-    if patterns:
-        conditions.append(_all_terms_match(Entry.search_text, patterns))
+    for p in patterns:
+        # 단어마다 본문(search_text) 또는 태그 이름 중 하나에 있으면 된다.
+        conditions.append(
+            or_(Entry.search_text.ilike(p, escape="\\"), Entry.tags.any(Tag.name.ilike(p, escape="\\")))
+        )
     for tag in params.tags:
         conditions.append(Entry.tags.any(Tag.name == tag))
     if params.status:

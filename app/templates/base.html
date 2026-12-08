@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}404 Yeonseo{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', path='mascot.svg') }}">
   <script>
     // 저장된 테마를 화면이 그려지기 전에 적용(깜빡임 방지). 기본은 밝은 테마.
     (function () { if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark"; })();

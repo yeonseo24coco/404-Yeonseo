@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>404 Yeonseo — 에이전트 채팅 목업</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="../../app/static/app.css">
+<style>
+  /* 목업 전용: 왼쪽 앱 + 오른쪽 채팅 패널 */
+  body { width: 1440px; height: 900px; overflow: hidden; }
+  .shell { display: grid; grid-template-columns: 1fr 420px; height: calc(900px - 59px); }
+  .left { overflow: hidden; padding: 1.5rem 2rem; }
+  .left .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .left .hero { margin-top: 0; padding: 1.6rem 1.8rem; }
+  .left .hero h1 { font-size: 22px; }
+  .left .search { max-width: 540px; }
+  .card.active { box-shadow: 0 0 0 2px var(--accent), var(--shadow-hover); }
+  .card.active::before { transform: scaleY(1); }
+
+  .chat {
+    display: flex; flex-direction: column; background: var(--surface);
+    border-left: 1px solid var(--border); box-shadow: -8px 0 30px rgba(80, 30, 60, .05);
+  }
+  .chat-head {
+    display: flex; align-items: center; gap: .7rem; padding: .9rem 1.1rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .bot-avatar {
+    width: 38px; height: 38px; border-radius: 12px; background: var(--accent); color: #fff;
+    display: grid; place-items: center; font: 700 11px var(--pixel);
+  }
+  .chat-head .name { font: 700 14px/1.2 Galmuri14, var(--pixel); color: var(--text-strong); }
+  .chat-head .sub { font-size: .75rem; color: var(--muted); display: flex; align-items: center; gap: .3rem; }
+  .chat-head .sub::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+  .chat-head .tools { margin-left: auto; display: flex; gap: .3rem; }
+  .mode {
+    display: flex; gap: .3rem; padding: .6rem 1.1rem; border-bottom: 1px solid var(--border); background: var(--surface-2);
+  }
+  .mode span { font-size: .75rem; padding: .2rem .7rem; border-radius: 999px; color: var(--muted); border: 1px solid var(--border-strong); background: var(--surface); }
+  .mode span.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .messages { flex: 1; overflow: hidden; padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: .9rem; }
+  .msg { max-width: 92%; font-size: .86rem; line-height: 1.6; }
+  .msg.user { align-self: flex-end; background: var(--accent); color: #fff; padding: .6rem .85rem; border-radius: 16px 16px 4px 16px; }
+  .msg.user pre { background: rgba(0,0,0,.18); color: #fff; margin: .4rem 0 0; padding: .5rem .6rem; font-size: .74rem; border-radius: 8px; white-space: pre-wrap; }
+  .msg.bot { align-self: flex-start; background: var(--surface-2); padding: .7rem .9rem; border-radius: 16px 16px 16px 4px; color: var(--text); }
+  .msg.bot b { color: var(--text-strong); }
+  .step { font: 400 11px/1.4 var(--pixel); color: var(--muted); display: flex; align-items: center; gap: .4rem; }
+  .step::before { content: "✓"; color: var(--ok); font-family: var(--sans); font-weight: 700; }
+  .ref {
+    display: flex; align-items: center; gap: .55rem; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: .5rem .65rem; margin-top: .45rem;
+  }
+  .ref .no { font: 400 11px var(--pixel); color: var(--accent-strong); background: var(--accent-soft); padding: .15rem .45rem; border-radius: 6px; }
+  .ref .t { font-weight: 600; font-size: .8rem; color: var(--text-strong); flex: 1; }
+  .ref .sim { font: 400 11px var(--pixel); color: var(--muted); }
+  .msg.bot ol { margin: .4rem 0 0; padding-left: 1.2rem; }
+  .msg.bot code { font-family: var(--mono); font-size: .76rem; background: var(--accent-soft); color: var(--accent-strong); padding: .05rem .35rem; border-radius: 5px; }
+  .src { font-size: .74rem; color: var(--muted); margin-top: .4rem; }
+  .src a { color: var(--accent); }
+  .quick { display: flex; flex-wrap: wrap; gap: .35rem; }
+  .quick span { font-size: .76rem; padding: .3rem .75rem; border-radius: 999px; border: 1px solid var(--chip-border); color: var(--chip-text); background: var(--surface); }
+  .quick span.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  .composer { border-top: 1px solid var(--border); padding: .8rem 1rem 1rem; }
+  .composer .box {
+    display: flex; align-items: flex-end; gap: .5rem; border: 1.5px solid var(--accent); border-radius: 18px;
+    padding: .55rem .55rem .55rem .9rem; box-shadow: 0 0 0 4px var(--accent-ring); background: var(--surface);
+  }
+  .composer .ph { flex: 1; color: var(--muted); font-size: .86rem; padding-bottom: .3rem; }
+  .composer .send { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; }
+  .composer .clip { color: var(--muted); padding-bottom: .35rem; }
+  .composer .note { font-size: .7rem; color: var(--muted); margin-top: .45rem; text-align: center; }
+  .bot-avatar { background: var(--accent-soft); padding: 4px; }
+  .bot-avatar img, .bot-line img, .peek img { image-rendering: pixelated; display: block; }
+  .bot-avatar img { width: 30px; height: 30px; }
+  .chat-head .role { font: 400 11px var(--pixel); color: var(--accent-strong); background: var(--accent-soft); padding: .1rem .45rem; border-radius: 999px; margin-left: .25rem; vertical-align: middle; }
+  .bot-line { display: flex; align-items: center; gap: .5rem; font: 400 11px/1.4 var(--pixel); color: var(--accent-strong); }
+  .bot-line img { width: 22px; height: 22px; }
+  .peek { position: absolute; right: 2.2rem; bottom: -6px; display: flex; align-items: flex-end; gap: .4rem; }
+  .peek img { width: 112px; height: 112px; }
+  .peek .bubble { font: 400 11px/1.4 var(--pixel); background: var(--surface); color: var(--text-strong); border: 2px solid var(--text-strong); padding: .45rem .7rem; border-radius: 4px; margin-bottom: 70px; box-shadow: 3px 3px 0 var(--accent); position: relative; }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#"><span class="code">404</span> Yeonseo</a>
+    <nav>
+      <a class="button ghost" href="#">기록</a>
+      <a class="button ghost" href="#">내보내기</a>
+      <button type="button" class="icon-button">◐</button>
+      <a class="button primary" href="#">+ 새 기록</a>
+      <a class="button ghost" href="#">로그아웃</a>
+    </nav>
+  </header>
+
+  <div class="shell">
+    <!-- 왼쪽: 기존 기록 화면 -->
+    <div class="left">
+      <section class="hero">
+        <div class="eyebrow">나의 트러블슈팅 노트</div>
+        <h1>그 오류, <span class="accent">전에 해결했던</span> 거예요</h1>
+        <div class="peek"><div class="bubble">찾았다! 3건이야</div><img src="../../app/static/mascot.svg" alt="디버니"></div>
+        <div class="search" style="margin-top:1rem">
+          <div class="search-box"><input type="search" value="Connection refused"></div>
+        </div>
+      </section>
+
+      <div class="section-head"><h2>검색 결과</h2><span class="count">3건</span></div>
+      <ul class="grid">
+        <li class="card active">
+          <div class="card-top"><span class="status resolved">해결</span><span class="num">No.003</span></div>
+          <a class="title">DB 연결 안 됨 (<mark>Connection refused</mark>)</a>
+          <p class="snippet">psycopg.OperationalError: connection failed: <mark>Connection refused</mark> Is the server running on host "localhost"…</p>
+          <div class="card-bottom"><div class="chips"><a class="chip">postgres</a><a class="chip">docker</a></div><span class="date">2026.12.08</span></div>
+        </li>
+        <li class="card">
+          <div class="card-top"><span class="status resolved">해결</span><span class="num">No.001</span></div>
+          <a class="title">docker compose up 시 5432 포트 충돌</a>
+          <p class="snippet">bind: address already in use … 로컬 PostgreSQL이 5432 사용 중</p>
+          <div class="card-bottom"><div class="chips"><a class="chip">docker</a><a class="chip">postgres</a></div><span class="date">2026.12.08</span></div>
+        </li>
+        <li class="card">
+          <div class="card-top"><span class="status unresolved">미해결</span><span class="num">No.007</span></div>
+          <a class="title">Redis 연결 끊김 (<mark>Connection refused</mark>)</a>
+          <p class="snippet">redis.exceptions.ConnectionError: Error 111 <mark>connection refused</mark></p>
+          <div class="card-bottom"><div class="chips"><a class="chip">redis</a></div><span class="date">2026.12.05</span></div>
+        </li>
+        <li class="card">
+          <div class="card-top"><span class="status resolved">해결</span><span class="num">No.004</span></div>
+          <a class="title">localhost 접속이 2분 넘게 걸림</a>
+          <p class="snippet">psycopg로 localhost:5433 접속 시 130초 대기 → 127.0.0.1로 변경</p>
+          <div class="card-bottom"><div class="chips"><a class="chip">windows</a><a class="chip">postgres</a></div><span class="date">2026.12.08</span></div>
+        </li>
+      </ul>
+    </div>
+
+    <!-- 오른쪽: 에이전트 채팅 패널 -->
+    <aside class="chat">
+      <div class="chat-head">
+        <div class="bot-avatar"><img src="../../app/static/mascot.svg" alt="디버니"></div>
+        <div>
+          <div class="name">디버니 <span class="role">해결 도우미</span></div>
+          <div class="sub">내 기록 23건 · Stack Overflow 연결됨</div>
+        </div>
+        <div class="tools"><span class="icon-button">⟲</span><span class="icon-button">✕</span></div>
+      </div>
+      <div class="mode"><span class="on">해결 제안</span><span>기록 초안</span><span>기록 정리</span></div>
+
+      <div class="messages">
+        <div class="msg user">
+          앱 켜자마자 이 에러 나요
+          <pre>psycopg.OperationalError: connection failed:
+Connection refused (127.0.0.1:5433)</pre>
+        </div>
+
+        <div class="step">내 기록 검색: "Connection refused" · 3건</div>
+        <div class="step">가장 비슷한 기록 읽는 중: No.003</div>
+        <div class="bot-line"><img src="../../app/static/mascot.svg" alt=""><span>이거 지난번이랑 똑같은 오류야!</span></div>
+
+        <div class="msg bot">
+          <b>전에 같은 오류를 해결한 기록이 있어요.</b>
+          <div class="ref"><span class="no">No.003</span><span class="t">DB 연결 안 됨 (Connection refused)</span><span class="sim">92%</span></div>
+          <div class="ref"><span class="no">No.004</span><span class="t">localhost 접속이 2분 넘게 걸림</span><span class="sim">61%</span></div>
+          <ol>
+            <li>Docker Desktop이 켜져 있는지 확인</li>
+            <li><code>docker compose up -d db</code> 로 DB 먼저 실행</li>
+            <li>주소가 <code>127.0.0.1:5433</code> 인지 확인 (5432 아님)</li>
+          </ol>
+          <div class="src">근거: <a>No.003</a>의 해결 칸 · 지난번엔 1번이 원인이었어요</div>
+        </div>
+
+        <div class="quick">
+          <span class="primary">해결됐어요 → 기록에 추가</span>
+          <span>다른 원인 같아요</span>
+          <span>Stack Overflow도 찾아줘</span>
+        </div>
+      </div>
+
+      <div class="composer">
+        <div class="box">
+          <span class="clip">📎</span>
+          <span class="ph">오류 메시지를 붙여넣거나 질문하세요…</span>
+          <span class="send">↑</span>
+        </div>
+        <div class="note">저장·수정은 항상 내가 확인한 뒤에만 반영돼요 · 민감정보는 자동으로 가려요</div>
+      </div>
+    </aside>
+  </div>
+</body>
+</html>

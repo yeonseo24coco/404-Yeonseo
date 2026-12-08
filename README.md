@@ -4,6 +4,7 @@
 계획은 [docs/plan.md](docs/plan.md) 참고. LLM 없음.
 - **1단계(MVP)**: 기록 CRUD, 템플릿, 태그, 전문 검색, 로그인(JWT)
 - **2-1단계**: 참고 링크, Markdown 내보내기, 기존 메모 가져오기(import), 자동 DB 백업
+- **2-2b단계**: Claude Code용 MCP 서버(내 기록 검색·저장), API 토큰, 태그 이름 검색, Stack Overflow MCP 연결
 
 - 스택: FastAPI + Jinja2/HTMX + SQLAlchemy/Alembic + PostgreSQL 18(pg_trgm)
 - 필요: Docker Desktop, Python 3.12 이상(로컬 실행·테스트용)
@@ -98,6 +99,41 @@ docker compose start app backup
 - 같은 제목의 기록이 이미 있으면 건너뛴다(다시 실행해도 중복 등록되지 않음). `--allow-duplicates`로 끈다.
 - 이 앱에서 내보낸 파일은 그대로 다시 가져올 수 있다.
 
+## Claude Code에서 내 기록 쓰기 (MCP)
+
+`.mcp.json`에 MCP 서버 두 개가 등록돼 있다. 이 폴더에서 Claude Code를 열면 처음에 사용 승인을 묻는다.
+
+| 서버 | 하는 일 |
+| --- | --- |
+| `yeonseo` | 내 기록 도구: `search_entries`(검색), `get_entry`(상세), `create_entry`(새 기록), `add_solution`(해결 추가). 앱 API를 거친다 |
+| `stackoverflow` | Stack Overflow 공식 MCP(beta). 처음 쓸 때 브라우저에서 Stack Exchange 로그인. 하루 100회 제한 |
+
+처음 한 번 설정:
+
+```powershell
+docker compose up -d                                                   # 앱이 켜져 있어야 한다
+.\.venv\Scripts\python.exe -m app.cli create-token 아이디 --write-env    # 토큰을 .env의 YEONSEO_API_TOKEN에 저장
+```
+
+그다음 Claude Code를 이 폴더에서 다시 열고 `/mcp`로 연결 상태를 확인한다.
+예: "Connection refused 내 기록에서 찾아줘", "방금 해결한 거 기록으로 저장해줘"(저장 전에 초안을 보여 주고 확인을 받는다).
+
+토큰 관리:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.cli list-tokens 아이디
+.\.venv\Scripts\python.exe -m app.cli revoke-token 아이디 토큰번호
+```
+
+- 토큰은 DB에 해시로만 저장되고, 원문은 발급할 때 한 번만 보인다(`--write-env`면 화면에도 안 나옴).
+- `.env`는 git에 올라가지 않는다. 토큰이 새어 나갔다면 `revoke-token`으로 폐기하고 새로 발급한다.
+- `yeonseo` 서버의 Python 경로는 Windows용(`.venv/Scripts/python.exe`)이다.
+
+## 캐릭터
+
+도트 토끼 **디버니**(debug + bunny): `app/static/mascot.svg`(16×16 픽셀). 탭 아이콘, 로그인, 빈 목록 화면에 쓴다.
+에이전트 채팅 화면 목업: `docs/mockups/agent-chat.png`.
+
 ## API (로그인 필요: 쿠키 또는 `Authorization: Bearer <토큰>`)
 
 | 메서드 | 경로 | 설명 |
@@ -112,7 +148,7 @@ docker compose start app backup
 
 ## 검색 방식
 
-- 검색어를 공백으로 나눈 **모든 단어**가 기록 어딘가에 부분 일치해야 한다(대소문자 무시).
+- 검색어를 공백으로 나눈 **모든 단어**가 기록 어딘가(본문 또는 태그 이름)에 부분 일치해야 한다(대소문자 무시).
   pg_trgm GIN 인덱스로 한글("포트 충돌")·영어("NullPointer") 모두 처리한다.
 - 랭킹: 제목 일치 > 오류 메시지 일치 > 본문 일치, 보조로 tsvector(`simple`) 점수, 동점이면 최근 수정순.
 - 태그 필터를 여러 개 주면 모두 가진 기록만 나온다.
