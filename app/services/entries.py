@@ -2,7 +2,8 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.models import Entry, ReferenceLink, Tag, entry_tag
-from app.schemas import EntryIn, EntryOut, LinkIn, LinkOut
+from app.schemas import AttachmentOut, EntryIn, EntryOut, LinkIn, LinkOut
+from app.services.attachments import file_path
 
 MAX_TAG_LENGTH = 50
 MAX_TAGS = 20
@@ -63,6 +64,13 @@ def to_out(entry: Entry) -> EntryOut:
         visibility=entry.visibility,
         tags=entry.tag_names,
         links=[LinkOut(url=link.url, title=link.title) for link in entry.links],
+        attachments=[
+            AttachmentOut(
+                id=a.id, url=f"/attachments/{a.id}", original_name=a.original_name,
+                content_type=a.content_type, size=a.size,
+            )
+            for a in entry.attachments
+        ],
         created_at=entry.created_at,
         updated_at=entry.updated_at,
     )
@@ -102,10 +110,13 @@ def update_entry(db: Session, entry: Entry, data: EntryIn) -> Entry:
 
 
 def delete_entry(db: Session, entry: Entry) -> None:
+    files = [file_path(a) for a in entry.attachments]
     db.delete(entry)
     db.flush()
     _delete_orphan_tags(db)
     db.commit()
+    for path in files:  # DB에서 지운 뒤 이미지 파일도 정리
+        path.unlink(missing_ok=True)
 
 
 def list_tags(db: Session) -> list[tuple[str, int]]:

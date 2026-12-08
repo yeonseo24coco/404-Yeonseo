@@ -124,8 +124,10 @@ def export_markdown(out_dir: Path) -> int:
     with SessionLocal() as db:
         files = export_all(db)
     for name, content in files:
-        (out_dir / name).write_text(content, encoding="utf-8", newline="\n")
-    return len(files)
+        target = out_dir / name
+        target.parent.mkdir(parents=True, exist_ok=True)  # attachments/0001/ 같은 하위 폴더
+        target.write_bytes(content)
+    return sum(1 for name, _ in files if name.endswith(".md"))
 
 
 def import_markdown(args: argparse.Namespace) -> None:

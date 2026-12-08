@@ -117,10 +117,31 @@ class Entry(Base):
         lazy="selectin",
         cascade="all, delete-orphan",
     )
+    attachments: Mapped[list["Attachment"]] = relationship(
+        order_by="Attachment.id",
+        lazy="selectin",
+        cascade="all, delete-orphan",
+    )
 
     @property
     def tag_names(self) -> list[str]:
         return [t.name for t in self.tags]
+
+
+class Attachment(Base):
+    """첨부 이미지. 파일은 upload_dir/stored_name 에, 여기에는 정보만 저장한다."""
+
+    __tablename__ = "attachment"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    entry_id: Mapped[int] = mapped_column(ForeignKey("entry.id", ondelete="CASCADE"))
+    original_name: Mapped[str] = mapped_column(String(255))
+    stored_name: Mapped[str] = mapped_column(String(64), unique=True)
+    content_type: Mapped[str] = mapped_column(String(32))
+    size: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
 
 class ReferenceLink(Base):

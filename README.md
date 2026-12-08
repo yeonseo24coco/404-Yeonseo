@@ -5,6 +5,7 @@
 - **1단계(MVP)**: 기록 CRUD, 템플릿, 태그, 전문 검색, 로그인(JWT)
 - **2-1단계**: 참고 링크, Markdown 내보내기, 기존 메모 가져오기(import), 자동 DB 백업
 - **2-2b단계**: Claude Code용 MCP 서버(내 기록 검색·저장), API 토큰, 태그 이름 검색, Stack Overflow MCP 연결
+- **2-2a단계**: 관련 기록 추천(pg_trgm 유사도 + 태그), 에러 화면 이미지 첨부(붙여넣기·끌어다 놓기)
 
 - 스택: FastAPI + Jinja2/HTMX + SQLAlchemy/Alembic + PostgreSQL 18(pg_trgm)
 - 필요: Docker Desktop, Python 3.12 이상(로컬 실행·테스트용)
@@ -67,7 +68,7 @@ docker compose logs backup   # 백업 기록 보기
 
 ### 백업에서 복구
 
-현재 DB를 백업 시점으로 되돌린다(지금 DB 내용은 사라진다).
+현재 DB를 백업 시점으로 되돌린다(지금 DB 내용은 사라진다). 이미지는 같은 시각의 `uploads-….tar.gz`를 `uploads/` 폴더에 풀면 된다.
 
 ```powershell
 docker compose stop app backup
@@ -98,6 +99,21 @@ docker compose start app backup
 - 상태: 앞머리 `status` → 없으면 해결 칸이 있으면 해결, 없으면 미해결.
 - 같은 제목의 기록이 이미 있으면 건너뛴다(다시 실행해도 중복 등록되지 않음). `--allow-duplicates`로 끈다.
 - 이 앱에서 내보낸 파일은 그대로 다시 가져올 수 있다.
+
+## 이미지 첨부
+
+작성·수정 화면의 "에러 화면 이미지" 칸에서 파일을 고르거나, 끌어다 놓거나, 캡처를 **Ctrl+V**로 붙여넣는다.
+
+- png·jpg·gif·webp, 장당 5MB, 기록 하나에 10장까지. 확장자가 아니라 파일 내용으로 진짜 이미지인지 확인한다.
+- 파일은 `uploads/` 폴더(Docker에서는 `/srv/uploads`)에 무작위 이름으로 저장되고, 로그인해야만 볼 수 있다.
+- 자동 백업이 `backups/uploads-날짜.tar.gz`로 함께 저장하고, 내보내기(zip)에도 `attachments/` 폴더로 들어간다.
+- 가져오기(import)는 이미지를 옮기지 않는다. 이미지는 웹 화면에서 다시 첨부한다.
+
+## 관련 기록 추천
+
+상세 화면 아래 "비슷한 기록"에 최대 5건을 보여 준다(LLM 없음).
+점수 = 오류 메시지 유사도(pg_trgm) × 2 + 제목 유사도 + 겹치는 태그 수 × 0.3, 0.3 미만은 숨긴다.
+API: `GET /api/entries/{id}/related`. MCP `get_entry` 결과에도 비슷한 기록 3건이 붙는다.
 
 ## Claude Code에서 내 기록 쓰기 (MCP)
 

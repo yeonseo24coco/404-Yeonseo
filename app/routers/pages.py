@@ -1,17 +1,30 @@
 from datetime import UTC, date, datetime
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
+from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from app.db import get_db
-from app.models import STATUSES
+from app.models import STATUSES, Attachment
+from app.services.attachments import (
+    MAX_PER_ENTRY,
+    AttachmentError,
+    UploadData,
+    add_attachments,
+    delete_attachment,
+    file_path,
+    read_upload,
+    validate,
+)
 from app.schemas import EntryIn
 from app.security import require_page_user
 from app.services import entries as svc
 from app.services.links import links_to_text, parse_links_text
 from app.services.markdown_io import export_zip_bytes
+from app.services.related import related_entries
 from app.services.search import SearchParams, search_entries
 from app.templating import format_kst, templates
 
@@ -60,13 +73,20 @@ def index(request: Request, db: Session = Depends(get_db)):
 
 
 def _form_context(
-    db: Session, form: dict, error: str | None = None, entry_id: int | None = None
+    db: Session, form: dict, error: str | None = None, entry_id: int | None = None, attachments=()
 ) -> dict:
     # 태그 드롭다운 항목: 기존 태그(사용 수 포함) + 이 기록에서 새로 고른 태그
     counts = dict(svc.list_tags(db))
     choices = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
     choices += [(t, 0) for t in form["tags_list"] if t not in counts]
-    return {"form": form, "error": error, "entry_id": entry_id, "tag_choices": choices}
+    return {
+        "form": form,
+        "error": error,
+        "entry_id": entry_id,
+        "tag_choices": choices,
+        "attachments": list(attachments),
+        "max_images": MAX_PER_ENTRY,
+    }
 
 
 def _entry_to_form(entry) -> dict:
@@ -121,28 +141,56 @@ def new_entry_page(request: Request, db: Session = Depends(get_db)):
     return templates.TemplateResponse(request, "form.html", _form_context(db, empty))
 
 
+async def _read_images(request: Request, existing: int) -> tuple[list[UploadData], list[int], str | None]:
+    """폼의 새 이미지(images)와 지울 이미지 번호(remove_attachment). 저장 전에 모두 검사한다."""
+    raw = await request.form()  # Starlette가 캐시하므로 _read_form과 함께 불러도 된다
+    uploads = [
+        await read_upload(f)
+        for f in raw.getlist("images")
+        if isinstance(f, StarletteUploadFile) and f.filename
+    ]
+    removes = [int(x) for x in raw.getlist("remove_attachment") if str(x).isdigit()]
+    if existing - len(removes) + len(uploads) > MAX_PER_ENTRY:
+        return uploads, removes, f"이미지는 기록 하나에 {MAX_PER_ENTRY}장까지 올릴 수 있습니다."
+    for u in uploads:
+        try:
+            validate(u)
+        except AttachmentError as exc:
+            return uploads, removes, f"{exc} 이미지를 다시 골라 주세요."
+    return uploads, removes, None
+
+
 @router.post("/entries/new", response_class=HTMLResponse)
 async def new_entry_submit(request: Request, db: Session = Depends(get_db)):
     form, data, error = await _read_form(request)
-    if data is None:
+    uploads, _, image_error = await _read_images(request, existing=0)
+    if data is None or image_error:
         return templates.TemplateResponse(
-            request, "form.html", _form_context(db, form, error), status_code=status.HTTP_400_BAD_REQUEST
+            request,
+            "form.html",
+            _form_context(db, form, error or image_error),
+            status_code=status.HTTP_400_BAD_REQUEST,
         )
     entry = svc.create_entry(db, data)
+    add_attachments(db, entry, uploads)
     return RedirectResponse(f"/entries/{entry.id}", status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.get("/entries/{entry_id}", response_class=HTMLResponse)
 def entry_detail(request: Request, entry_id: int, db: Session = Depends(get_db)):
     entry = _get_or_404(db, entry_id)
-    return templates.TemplateResponse(request, "detail.html", {"entry": entry})
+    return templates.TemplateResponse(
+        request, "detail.html", {"entry": entry, "related": related_entries(db, entry)}
+    )
 
 
 @router.get("/entries/{entry_id}/edit", response_class=HTMLResponse)
 def edit_entry_page(request: Request, entry_id: int, db: Session = Depends(get_db)):
     entry = _get_or_404(db, entry_id)
     return templates.TemplateResponse(
-        request, "form.html", _form_context(db, _entry_to_form(entry), entry_id=entry.id)
+        request,
+        "form.html",
+        _form_context(db, _entry_to_form(entry), entry_id=entry.id, attachments=entry.attachments),
     )
 
 
@@ -150,15 +198,38 @@ def edit_entry_page(request: Request, entry_id: int, db: Session = Depends(get_d
 async def edit_entry_submit(request: Request, entry_id: int, db: Session = Depends(get_db)):
     entry = _get_or_404(db, entry_id)
     form, data, error = await _read_form(request)
-    if data is None:
+    uploads, removes, image_error = await _read_images(request, existing=len(entry.attachments))
+    if data is None or image_error:
         return templates.TemplateResponse(
             request,
             "form.html",
-            _form_context(db, form, error, entry_id=entry.id),
+            _form_context(db, form, error or image_error, entry_id=entry.id, attachments=entry.attachments),
             status_code=status.HTTP_400_BAD_REQUEST,
         )
     svc.update_entry(db, entry, data)
+    for att in list(entry.attachments):
+        if att.id in removes:
+            delete_attachment(db, att)
+    db.refresh(entry)
+    add_attachments(db, entry, uploads)
     return RedirectResponse(f"/entries/{entry.id}", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.get("/attachments/{attachment_id}")
+def get_attachment(attachment_id: int, db: Session = Depends(get_db)):
+    """첨부 이미지(로그인한 사람만). 저장할 때 검사한 형식으로만 내보낸다."""
+    att = db.get(Attachment, attachment_id)
+    if att is None or not file_path(att).exists():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "이미지를 찾을 수 없습니다")
+    return FileResponse(
+        file_path(att),
+        media_type=att.content_type,
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, max-age=86400",
+            "Content-Disposition": f"inline; filename*=UTF-8''{quote(att.original_name)}",
+        },
+    )
 
 
 @router.get("/export.zip")

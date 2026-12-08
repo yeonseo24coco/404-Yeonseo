@@ -21,6 +21,15 @@
   {% if entry.cause %}<section><h2>원인</h2><div class="md">{{ entry.cause | markdown }}</div></section>{% endif %}
   {% if entry.solution %}<section><h2>해결</h2><div class="md">{{ entry.solution | markdown }}</div></section>
   {% elif entry.status == 'unresolved' %}<section><h2>해결</h2><p class="muted">아직 해결 내용이 없습니다. <a href="/entries/{{ entry.id }}/edit">추가하기</a></p></section>{% endif %}
+  {% if entry.attachments %}
+  <section><h2>에러 화면</h2>
+    <ul class="gallery">
+      {% for a in entry.attachments %}
+      <li><a href="/attachments/{{ a.id }}" target="_blank" rel="noopener"><img src="/attachments/{{ a.id }}" alt="{{ a.original_name }}" loading="lazy"></a></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
   {% if entry.links %}
   <section><h2>참고 링크</h2>
     <ul class="links">
@@ -40,4 +49,27 @@
     </form>
   </div>
 </article>
+
+{% if related %}
+<section class="related">
+  <div class="section-head"><h2>비슷한 기록</h2><span class="count">{{ related | length }}건</span></div>
+  <ul class="related-list">
+    {% for r in related %}
+    <li class="card">
+      <div class="card-top">
+        <span class="status {{ r.entry.status }}">{{ STATUS_LABELS[r.entry.status] }}</span>
+        <span class="num">No.{{ '%03d' % r.entry.id }}</span>
+      </div>
+      <a class="title" href="/entries/{{ r.entry.id }}">{{ r.entry.title }}</a>
+      <div class="card-bottom">
+        <span class="reason">{{ r.reason }}</span>
+        <div class="chips">
+          {% for t in r.shared_tags %}<a class="chip" href="/?tag={{ t | urlencode }}">{{ t }}</a>{% endfor %}
+        </div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% endblock %}

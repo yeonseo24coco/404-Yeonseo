@@ -36,6 +36,7 @@ import yaml
 from sqlalchemy import select
 
 from app.models import Entry
+from app.services.attachments import file_path as attachment_file_path
 from app.services.links import parse_link_line
 from app.templating import KST
 
@@ -48,6 +49,7 @@ SECTION_TITLES = {
     "solution": "해결",
 }
 LINKS_TITLE = "참고 링크"
+IMAGES_TITLE = "에러 화면"
 
 # 가져올 때 알아보는 섹션 제목(소문자, 공백·기호 제거 후 비교)
 SECTION_ALIASES = {
@@ -60,6 +62,8 @@ SECTION_ALIASES = {
     "cause": ["원인", "이유", "cause", "rootcause", "reason"],
     "solution": ["해결", "해결방법", "해결책", "조치", "방법", "solution", "fix", "resolution", "howtofix"],
     "links": ["참고링크", "참고", "링크", "출처", "참고자료", "references", "reference", "links", "refs", "sources"],
+    # 이미지 섹션은 가져오지 않는다(파일은 웹 화면에서 다시 첨부)
+    "images": ["에러화면", "첨부", "첨부이미지", "이미지", "스크린샷", "images", "screenshots", "attachments"],
 }
 _ALIAS_TO_FIELD = {alias: f for f, aliases in SECTION_ALIASES.items() for alias in aliases}
 
@@ -104,10 +108,22 @@ def entry_to_markdown(entry: Entry) -> str:
             parts += [f"{fence}text", value, fence]
         else:
             parts.append(value)
+    if entry.attachments:
+        parts += ["", f"## {IMAGES_TITLE}", ""]
+        parts += [f"![{_md_alt(a.original_name)}]({attachment_export_path(entry, a)})" for a in entry.attachments]
     if entry.links:
         parts += ["", f"## {LINKS_TITLE}", ""]
         parts += [f"- [{link.title or link.url}]({link.url})" for link in entry.links]
     return "\n".join(parts) + "\n"
+
+
+def _md_alt(text: str) -> str:
+    return re.sub(r"[\[\]]", "", text)
+
+
+def attachment_export_path(entry: Entry, att) -> str:
+    """내보낸 Markdown 파일 기준 상대 경로."""
+    return f"attachments/{entry.id:04d}/{att.stored_name}"
 
 
 def export_filename(entry: Entry) -> str:
@@ -116,17 +132,23 @@ def export_filename(entry: Entry) -> str:
     return f"{entry.id:04d}-{slug}.md"
 
 
-def export_all(db) -> list[tuple[str, str]]:
-    """모든 기록을 (파일 이름, Markdown 내용) 목록으로."""
-    entries = db.scalars(select(Entry).order_by(Entry.id)).all()
-    return [(export_filename(e), entry_to_markdown(e)) for e in entries]
+def export_all(db) -> list[tuple[str, bytes]]:
+    """모든 기록을 (상대 경로, 내용) 목록으로. Markdown 파일과 첨부 이미지 파일을 함께 돌려준다."""
+    files: list[tuple[str, bytes]] = []
+    for e in db.scalars(select(Entry).order_by(Entry.id)).all():
+        files.append((export_filename(e), entry_to_markdown(e).encode("utf-8")))
+        for a in e.attachments:
+            path = attachment_file_path(a)
+            if path.exists():
+                files.append((attachment_export_path(e, a), path.read_bytes()))
+    return files
 
 
 def export_zip_bytes(db) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for name, content in export_all(db):
-            zf.writestr(f"404-yeonseo/{name}", content.encode("utf-8"))
+            zf.writestr(f"404-yeonseo/{name}", content)
     return buf.getvalue()
 
 
@@ -292,6 +314,7 @@ def parse_markdown(text: str, fallback_title: str, fallback_created: datetime | 
             continue
         append(line)
 
+    sections.pop("images")
     links = _links_from_meta(meta.get("links"))
     for line in sections.pop("links"):
         parsed = parse_link_line(line)

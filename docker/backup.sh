@@ -12,8 +12,17 @@ DIR=/backups
 mkdir -p "$DIR"
 # Give the app time to apply migrations before the first dump.
 sleep "${BACKUP_START_DELAY_SECONDS:-60}"
+rotate() {
+  # newest first; delete everything after the first $KEEP files matching $1
+  ls -1t "$DIR"/$1 2>/dev/null | tail -n +"$((KEEP + 1))" | while read -r old; do
+    rm -f "$old"
+    echo "[backup] removed old $(basename "$old")"
+  done
+}
+
 while true; do
-  NAME="yeonseo-$(date +%Y%m%d-%H%M%S).dump"
+  TS="$(date +%Y%m%d-%H%M%S)"
+  NAME="yeonseo-$TS.dump"
   if pg_dump --format=custom --file="$DIR/$NAME.partial" "$PGDATABASE"; then
     mv "$DIR/$NAME.partial" "$DIR/$NAME"
     echo "[backup] saved $NAME"
@@ -21,10 +30,17 @@ while true; do
     rm -f "$DIR/$NAME.partial"
     echo "[backup] FAILED at $(date)" >&2
   fi
-  # newest first; delete everything after the first $KEEP files
-  ls -1t "$DIR"/yeonseo-*.dump 2>/dev/null | tail -n +"$((KEEP + 1))" | while read -r old; do
-    rm -f "$old"
-    echo "[backup] removed old $(basename "$old")"
-  done
+  # Attached images (./uploads), if any
+  if [ -d /uploads ] && [ -n "$(ls -A /uploads 2>/dev/null)" ]; then
+    if tar czf "$DIR/uploads-$TS.tar.gz.partial" -C /uploads .; then
+      mv "$DIR/uploads-$TS.tar.gz.partial" "$DIR/uploads-$TS.tar.gz"
+      echo "[backup] saved uploads-$TS.tar.gz"
+    else
+      rm -f "$DIR/uploads-$TS.tar.gz.partial"
+      echo "[backup] uploads FAILED at $(date)" >&2
+    fi
+  fi
+  rotate 'yeonseo-*.dump'
+  rotate 'uploads-*.tar.gz'
   sleep "$((INTERVAL_HOURS * 3600))"
 done

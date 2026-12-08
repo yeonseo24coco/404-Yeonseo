@@ -56,6 +56,14 @@ class LinkOut(BaseModel):
     title: str
 
 
+class AttachmentOut(BaseModel):
+    id: int
+    url: str
+    original_name: str
+    content_type: str
+    size: int
+
+
 class EntryOut(BaseModel):
     id: int
     title: str
@@ -68,6 +76,7 @@ class EntryOut(BaseModel):
     visibility: Visibility
     tags: list[str]
     links: list[LinkOut]
+    attachments: list[AttachmentOut] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
 
@@ -81,6 +90,15 @@ class SearchHitOut(BaseModel):
 class EntryListOut(BaseModel):
     total: int
     items: list[SearchHitOut]
+
+
+class RelatedOut(BaseModel):
+    id: int
+    title: str
+    status: Status
+    tags: list[str]
+    score: float
+    reason: str
 
 
 class TagOut(BaseModel):

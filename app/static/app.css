@@ -264,6 +264,39 @@ pre.error-message { white-space: pre-wrap; word-break: break-all; background: va
 .links li { margin: .25rem 0; }
 .links li::marker { color: var(--accent); }
 
+/* ---------- images ---------- */
+.dropzone {
+  position: relative; display: flex; align-items: center; gap: .8rem;
+  padding: .9rem 1rem; border: 2px dashed var(--border-strong); border-radius: 14px;
+  background: var(--surface-2); color: var(--text); font-size: .88rem; cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.dropzone:hover, .dropzone.over { border-color: var(--accent); background: var(--accent-soft); }
+.dropzone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.dropzone .mascot { image-rendering: pixelated; flex: none; }
+.dropzone strong { font-weight: 600; }
+.thumbs { list-style: none; padding: 0; margin: .2rem 0; display: flex; flex-wrap: wrap; gap: .6rem; }
+.thumbs:empty { display: none; }
+.thumbs li { position: relative; width: 112px; }
+.thumbs img { width: 112px; height: 84px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); display: block; background: var(--surface-2); }
+.thumbs .name { font-size: .7rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thumbs button {
+  position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%;
+  border: none; background: rgba(0, 0, 0, .55); color: #fff; cursor: pointer; font-size: .75rem; line-height: 1;
+}
+.thumb-remove { flex-direction: row; align-items: center; gap: .3rem; font-size: .75rem; font-weight: 500; color: var(--danger); margin-top: .2rem; }
+.gallery { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .7rem; }
+.gallery img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; border: 1px solid var(--border); display: block; transition: transform .15s; }
+.gallery a:hover img { transform: scale(1.02); }
+
+/* ---------- related entries (detail page) ---------- */
+.related { margin-top: 2rem; }
+.related-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+@media (max-width: 620px) { .related-list { grid-template-columns: 1fr; } }
+.related .card { padding: .9rem 1.05rem; gap: .4rem; }
+.related .card .title { font-size: .92rem; }
+.reason { font: 400 11px/1.4 var(--pixel); color: var(--accent-strong); }
+
 /* ---------- mascot: 디버니 (도트 토끼) ---------- */
 .mascot { image-rendering: pixelated; display: block; }
 .mascot-login { width: 88px; height: 88px; margin: -4.4rem auto .6rem; filter: drop-shadow(0 6px 10px var(--accent-ring)); }

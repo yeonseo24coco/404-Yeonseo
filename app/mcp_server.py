@@ -147,7 +147,13 @@ def search_entries_impl(
 
 
 def get_entry_impl(api: YeonseoApi, entry_id: int) -> str:
-    return _entry_markdown(api, api.request("GET", f"/api/entries/{entry_id}"))
+    text = _entry_markdown(api, api.request("GET", f"/api/entries/{entry_id}"))
+    related = api.request("GET", f"/api/entries/{entry_id}/related", params={"limit": 3})
+    if related:
+        text += "\n\n## 비슷한 기록\n" + "\n".join(
+            f"- [{r['id']}] {r['title']} ({STATUS_LABELS[r['status']]}, {r['reason']})" for r in related
+        )
+    return text
 
 
 def create_entry_impl(

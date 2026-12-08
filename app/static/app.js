@@ -90,4 +90,85 @@
   }
 
   document.querySelectorAll("[data-tag-picker]").forEach(initTagPicker);
+
+  // ---- image upload: pick, drag & drop, Ctrl+V paste, previews ----
+  var ALLOWED = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+  var MAX_BYTES = 5 * 1024 * 1024;
+
+  function initImageForm(form) {
+    var input = form.querySelector("[data-image-input]");
+    var zone = form.querySelector("[data-dropzone]");
+    var previews = form.querySelector("[data-image-previews]");
+    if (!input || !window.DataTransfer) return;
+    var store = new DataTransfer();
+
+    function render() {
+      input.files = store.files;
+      previews.textContent = "";
+      Array.prototype.forEach.call(store.files, function (file, i) {
+        var li = document.createElement("li");
+        var img = document.createElement("img");
+        img.src = URL.createObjectURL(file);
+        img.alt = file.name;
+        var name = document.createElement("div");
+        name.className = "name";
+        name.textContent = file.name;
+        var del = document.createElement("button");
+        del.type = "button";
+        del.textContent = "✕";
+        del.title = "빼기";
+        del.addEventListener("click", function () { removeAt(i); });
+        li.appendChild(img);
+        li.appendChild(del);
+        li.appendChild(name);
+        previews.appendChild(li);
+      });
+    }
+    function removeAt(index) {
+      var next = new DataTransfer();
+      Array.prototype.forEach.call(store.files, function (f, i) { if (i !== index) next.items.add(f); });
+      store = next;
+      render();
+    }
+    function addFiles(files) {
+      Array.prototype.forEach.call(files, function (file, i) {
+        if (ALLOWED.indexOf(file.type) === -1) { alert(file.name + ": png, jpg, gif, webp만 올릴 수 있어요."); return; }
+        if (file.size > MAX_BYTES) { alert(file.name + ": 5MB를 넘어요."); return; }
+        if (!file.name || file.name === "image.png") {
+          // 붙여넣은 캡처는 이름이 없거나 같아서, 시간으로 이름을 붙인다
+          var ext = file.type.split("/")[1].replace("jpeg", "jpg");
+          file = new File([file], "capture-" + Date.now() + "-" + i + "." + ext, { type: file.type });
+        }
+        store.items.add(file);
+      });
+      render();
+    }
+
+    input.addEventListener("change", function () {
+      var picked = Array.prototype.slice.call(input.files);
+      input.files = store.files; // 고른 파일을 기존 목록에 더한다
+      addFiles(picked);
+    });
+    ["dragenter", "dragover"].forEach(function (t) {
+      zone.addEventListener(t, function (e) { e.preventDefault(); zone.classList.add("over"); });
+    });
+    ["dragleave", "drop"].forEach(function (t) {
+      zone.addEventListener(t, function () { zone.classList.remove("over"); });
+    });
+    zone.addEventListener("drop", function (e) {
+      e.preventDefault();
+      addFiles(e.dataTransfer.files);
+    });
+    // 폼 어디서든 Ctrl+V로 이미지를 붙여넣으면 추가(글자 붙여넣기는 그대로)
+    form.addEventListener("paste", function (e) {
+      var items = (e.clipboardData && e.clipboardData.items) || [];
+      var files = [];
+      Array.prototype.forEach.call(items, function (it) {
+        if (it.kind === "file") { var f = it.getAsFile(); if (f) files.push(f); }
+      });
+      if (files.length) { e.preventDefault(); addFiles(files); }
+    });
+  }
+
+  document.querySelectorAll("[data-image-form]").forEach(initImageForm);
 })();

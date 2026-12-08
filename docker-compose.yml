@@ -26,6 +26,10 @@ services:
       DATABASE_URL: postgresql+psycopg://yeonseo:yeonseo@db:5432/yeonseo
       JWT_SECRET: ${JWT_SECRET:-dev-only-change-me}
       COOKIE_SECURE: "false"
+      UPLOAD_DIR: /srv/uploads
+    volumes:
+      # 첨부 이미지: 이 PC의 ./uploads 폴더에 저장된다(로컬 실행과 같은 폴더)
+      - ./uploads:/srv/uploads
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
     ports:
       - "127.0.0.1:8000:8000"
@@ -47,6 +51,7 @@ services:
     entrypoint: ["sh", "/backup.sh"]
     volumes:
       - ./docker/backup.sh:/backup.sh:ro
+      - ./uploads:/uploads:ro
       # 백업 파일이 저장될 이 PC의 폴더. .env의 BACKUP_DIR로 바꿀 수 있다(예: OneDrive 폴더).
       - ${BACKUP_DIR:-./backups}:/backups
     depends_on:
