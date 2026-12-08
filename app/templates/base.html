@@ -18,13 +18,14 @@
   <link rel="stylesheet" href="{{ url_for('static', path='pygments.css') }}">
   <script src="https://unpkg.com/htmx.org@2.0.4" defer></script>
   <script src="{{ url_for('static', path='app.js') }}" defer></script>
+  {% block chat_script %}<script src="{{ url_for('static', path='agent.js') }}" defer></script>{% endblock %}
 </head>
-<body>
+<body {% block body_attrs %}{% endblock %}>
   <header class="topbar">
     <a class="brand" href="/"><span class="code">404</span> Yeonseo</a>
     <nav>
       {% block nav %}
-      <a class="button ghost" href="/">기록</a>
+      <a class="button ghost" href="/entries">기록</a>
       <a class="button ghost" href="/export.zip" title="모든 기록을 Markdown 파일(zip)로 내려받기">내보내기</a>
       {% endblock %}
       <button type="button" class="icon-button" data-theme-toggle title="밝게/어둡게">◐</button>
@@ -39,5 +40,6 @@
   <main class="container {% block container_class %}{% endblock %}">
     {% block content %}{% endblock %}
   </main>
+  {% block chat %}{% include "_chat_panel.html" %}{% endblock %}
 </body>
 </html>

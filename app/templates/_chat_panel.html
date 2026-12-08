@@ -1,0 +1,42 @@
+{# 디버니 채팅 패널(로그인한 화면 전체 공통). 동작은 static/agent.js #}
+<button type="button" class="chat-fab" data-chat-open title="디버니에게 묻기">
+  <img src="{{ url_for('static', path='mascot.svg') }}" alt="" width="28" height="28">
+  <span>디버니에게 묻기</span>
+</button>
+
+<aside class="chat-panel" data-chat-panel hidden aria-label="디버니 채팅">
+  <div class="chat-head">
+    <div class="bot-avatar"><img src="{{ url_for('static', path='mascot.svg') }}" alt="디버니"></div>
+    <div class="chat-title">
+      <div class="name">디버니 <span class="role">해결 도우미</span></div>
+      <div class="sub" data-chat-status>연결 확인 중…</div>
+    </div>
+    <div class="chat-tools">
+      <button type="button" class="icon-button" data-chat-new title="새 대화">⟲</button>
+      <button type="button" class="icon-button" data-chat-close title="닫기">✕</button>
+    </div>
+  </div>
+
+  <div class="chat-quick" data-chat-quick>
+    <button type="button" data-prompt="이 오류 해결 방법 찾아줘:&#10;">해결 제안</button>
+    <button type="button" data-prompt="방금 해결한 내용으로 기록 초안 만들어줘.&#10;">기록 초안</button>
+    <button type="button" data-prompt="이 기록이랑 비슷한 기록 있어?">비슷한 기록</button>
+  </div>
+
+  <div class="chat-messages" data-chat-messages>
+    <div class="msg bot welcome">
+      안녕하세요, 디버니예요 🐰<br>
+      오류 메시지를 붙여넣으면 <b>내 기록에서 해결법</b>을 찾아 드리고,
+      해결한 내용을 말해 주시면 <b>기록 초안</b>을 만들어 드려요.
+    </div>
+  </div>
+
+  <form class="chat-composer" data-chat-form>
+    <div class="box">
+      <textarea name="message" rows="2" maxlength="20000" data-chat-input
+                placeholder="오류 메시지를 붙여넣거나 질문하세요… (Enter 보내기 · Shift+Enter 줄바꿈)"></textarea>
+      <button type="submit" class="send" title="보내기" data-chat-send>↑</button>
+    </div>
+    <div class="note">저장은 내가 [저장]을 눌러야만 돼요 · 비밀번호·토큰은 자동으로 가리고 보내요</div>
+  </form>
+</aside>

@@ -1,12 +1,18 @@
 {% extends "base.html" %}
+{% block title %}{% if mode == "all" %}전체 기록 · {% endif %}404 Yeonseo{% endblock %}
 {% block content %}
-<section class="hero">
+<section class="hero{% if mode == 'all' %} hero-compact{% endif %}">
+  {% if mode == "all" %}
+  <div class="eyebrow">전체 기록</div>
+  <h1>모든 트러블슈팅 기록</h1>
+  {% else %}
   <div class="eyebrow">나의 트러블슈팅 노트</div>
   <h1>그 오류, <span class="accent">전에 해결했던</span> 거예요</h1>
   <p>오류 메시지 한 조각이나 키워드만 넣어 보세요. 한글·영어 모두 찾아 드려요.</p>
+  {% endif %}
 
-  <form id="search" class="search" method="get" action="/"
-        hx-get="/" hx-target="#results" hx-push-url="true"
+  <form id="search" class="search" method="get" action="{{ list_path }}"
+        hx-get="{{ list_path }}" hx-target="#results" hx-push-url="true"
         hx-trigger="input changed delay:300ms from:#q, change, submit">
     <div class="search-box">
       <input id="q" name="q" type="search" value="{{ params.q }}" autofocus

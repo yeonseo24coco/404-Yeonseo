@@ -19,6 +19,14 @@ class Settings(BaseSettings):
     # 첨부 이미지 저장 폴더. Docker에서는 /srv/uploads(이 PC의 ./uploads와 연결)
     upload_dir: Path = PROJECT_DIR / "uploads"
 
+    # ---- 디버니 에이전트 (Claude API) ----
+    anthropic_api_key: str = ""  # console.anthropic.com 에서 발급. 비어 있으면 채팅이 꺼진다
+    agent_model: str = "claude-haiku-5-5"
+    agent_effort: str = "medium"  # low | medium | high (생각을 얼마나 깊게 할지, 비용과 비례)
+    agent_daily_budget_usd: float = 1.0  # 하루(한국 시간) 예상 비용 한도. 넘으면 그날은 채팅 차단
+    agent_max_tool_rounds: int = 8  # 질문 하나에 도구를 부르는 최대 횟수
+    agent_max_tokens: int = 16000
+
 
 @lru_cache
 def get_settings() -> Settings:

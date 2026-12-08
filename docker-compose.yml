@@ -27,6 +27,11 @@ services:
       JWT_SECRET: ${JWT_SECRET:-dev-only-change-me}
       COOKIE_SECURE: "false"
       UPLOAD_DIR: /srv/uploads
+      # 디버니 에이전트(Claude API). 값은 프로젝트 .env 에서 읽는다
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AGENT_MODEL: ${AGENT_MODEL:-claude-haiku-5-5}
+      AGENT_EFFORT: ${AGENT_EFFORT:-medium}
+      AGENT_DAILY_BUDGET_USD: ${AGENT_DAILY_BUDGET_USD:-1}
     volumes:
       # 첨부 이미지: 이 PC의 ./uploads 폴더에 저장된다(로컬 실행과 같은 폴더)
       - ./uploads:/srv/uploads

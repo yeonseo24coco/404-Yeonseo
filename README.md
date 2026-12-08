@@ -6,6 +6,7 @@
 - **2-1단계**: 참고 링크, Markdown 내보내기, 기존 메모 가져오기(import), 자동 DB 백업
 - **2-2b단계**: Claude Code용 MCP 서버(내 기록 검색·저장), API 토큰, 태그 이름 검색, Stack Overflow MCP 연결
 - **2-2a단계**: 관련 기록 추천(pg_trgm 유사도 + 태그), 에러 화면 이미지 첨부(붙여넣기·끌어다 놓기)
+- **3-1단계**: 디버니 웹 채팅 에이전트(Claude API + 서버 도구 + 저장 확인 게이트 + 마스킹 + 하루 예산)
 
 - 스택: FastAPI + Jinja2/HTMX + SQLAlchemy/Alembic + PostgreSQL 18(pg_trgm)
 - 필요: Docker Desktop, Python 3.12 이상(로컬 실행·테스트용)
@@ -154,6 +155,33 @@ docker compose up -d                                                   # 앱이 
 - 토큰은 DB에 해시로만 저장되고, 원문은 발급할 때 한 번만 보인다(`--write-env`면 화면에도 안 나옴).
 - `.env`는 git에 올라가지 않는다. 토큰이 새어 나갔다면 `revoke-token`으로 폐기하고 새로 발급한다.
 - `yeonseo` 서버의 Python 경로는 Windows용(`.venv/Scripts/python.exe`)이다.
+
+## 디버니 에이전트 (웹 채팅, 3단계)
+
+모든 화면 오른쪽 아래 **디버니에게 묻기** 버튼 → 오른쪽 채팅 패널. 백엔드(FastAPI)가 Claude API(기본 `claude-haiku-5-5`)를
+부르고, 우리가 정의한 도구를 서버가 실행한다.
+
+| 도구 | 하는 일 |
+| --- | --- |
+| `search_entries` | 키워드 검색(없으면 표현을 바꿔 다시 검색) |
+| `get_entry`, `find_related` | 기록 읽기, 비슷한 기록 찾기 |
+| `list_tags_projects` | 기존 태그·프로젝트 이름 확인 |
+| `draft_entry` | **초안만** 만든다. 저장은 사용자가 카드의 [저장]을 눌러야 된다(서버 확인 게이트) |
+
+설정(`.env`, 바꾼 뒤 `docker compose up -d`로 다시 시작):
+
+```
+ANTHROPIC_API_KEY=sk-ant-...      # console.anthropic.com 에서 발급(claude.ai 구독과 별도 과금)
+AGENT_MODEL=claude-haiku-5-5
+AGENT_EFFORT=medium               # low | medium | high
+AGENT_DAILY_BUDGET_USD=1          # 하루 예상 비용 한도, 넘으면 채팅 차단
+```
+
+- 보내기 전에 서버가 비밀번호·토큰·API 키·이메일·사용자 폴더 경로를 `***`로 가린다(`app/agent/masking.py`).
+- 대화는 Messages API 형식 그대로 DB에 덧붙이기만 한다(`agent_message`). 시스템 프롬프트·도구는 프롬프트 캐시로 재사용한다.
+- 요청마다 토큰과 예상 비용을 `agent_usage`에 기록한다. 패널 위쪽에 오늘 예상 비용이 보인다(실제 청구는 Claude Console 기준).
+- Claude Console에서도 월 사용 한도를 걸어 두는 것을 권장한다.
+- 테스트는 가짜 Claude로 돌아가서 API 키 없이, 비용 없이 실행된다(`tests/test_agent.py`).
 
 ## 캐릭터
 

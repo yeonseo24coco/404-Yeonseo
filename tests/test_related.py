@@ -44,6 +44,6 @@ def test_detail_page_shows_related(auth_client):
     a = _create(auth_client, title="Redis 연결 끊김", error_message="redis.exceptions.ConnectionError: Error 111 connection refused")
     _create(auth_client, title="Redis 재연결 실패", error_message="redis.exceptions.ConnectionError: Error 111 connection refused")
     page = auth_client.get(f"/entries/{a}").text
-    assert "비슷한 기록" in page and "Redis 재연결 실패" in page
+    assert '<section class="related">' in page and "Redis 재연결 실패" in page
     lonely = _create(auth_client, title="완전히 다른 주제 zzz")
-    assert "비슷한 기록" not in auth_client.get(f"/entries/{lonely}").text
+    assert '<section class="related">' not in auth_client.get(f"/entries/{lonely}").text

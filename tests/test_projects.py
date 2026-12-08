@@ -45,7 +45,7 @@ def test_project_in_pages(auth_client):
     )
     url = res.headers["location"]
     detail = auth_client.get(url).text
-    assert 'class="project" href="/?project=Blog"' in detail
+    assert 'class="project" href="/entries?project=Blog"' in detail
     assert 'value="Blog"' in auth_client.get(url + "/edit").text
 
     listing = auth_client.get("/").text

@@ -1,0 +1,238 @@
+"""디버니가 쓰는 도구. 서버가 실행하고, 결과는 짧은 텍스트로 돌려준다.
+
+- 읽기 도구: search_entries, get_entry, find_related, list_tags_projects
+- 쓰기 대신 초안: draft_entry 는 DB에 기록을 만들지 않고 '대기 중인 초안'만 만든다.
+  실제 저장은 사용자가 패널의 [저장] 버튼을 눌렀을 때 서버가 한다(확인 게이트).
+"""
+
+import html
+import re
+from dataclasses import dataclass, field
+from typing import Literal
+
+from pydantic import BaseModel, Field, ValidationError
+from sqlalchemy.orm import Session
+
+from app.agent.models import AgentDraft
+from app.schemas import EntryIn
+from app.services import entries as svc
+from app.services.related import related_entries
+from app.services.search import SearchParams, search_entries
+
+STATUS_LABELS = {"resolved": "해결", "unresolved": "미해결"}
+FIELD_TITLES = {
+    "symptom": "증상",
+    "error_message": "오류 메시지",
+    "environment": "환경",
+    "cause": "원인",
+    "solution": "해결",
+}
+
+
+def _tool(name: str, description: str, properties: dict, required: list[str]) -> dict:
+    return {
+        "name": name,
+        "description": description,
+        "eager_input_streaming": True,  # 스트리밍 중 입력도 바로 흘려받는다(서버가 아래에서 직접 검증)
+        "input_schema": {
+            "type": "object",
+            "properties": properties,
+            "required": required,
+            "additionalProperties": False,
+        },
+    }
+
+
+TOOLS: list[dict] = [
+    _tool(
+        "search_entries",
+        "사용자의 트러블슈팅 기록을 키워드로 검색한다. 공백으로 나눈 모든 단어가 제목·프로젝트·본문·태그 어딘가에 "
+        "있어야 일치한다. 긴 스택트레이스 대신 예외 이름이나 핵심 문구 1~3단어를 넣는다. "
+        "결과가 없으면 동의어·영어/한국어·더 짧은 단어로 바꿔 2~3번까지 다시 검색한다.",
+        {
+            "query": {"type": "string", "description": "검색어(예: 'Connection refused', '포트 충돌')"},
+            "project": {"type": "string", "description": "프로젝트 이름으로 거르기(정확히 같은 이름). 보통 비운다"},
+            "tag": {"type": "string", "description": "태그 이름으로 거르기"},
+            "status": {"type": "string", "enum": ["resolved", "unresolved"]},
+            "limit": {"type": "integer", "minimum": 1, "maximum": 10},
+        },
+        ["query"],
+    ),
+    _tool(
+        "get_entry",
+        "기록 하나의 전체 내용(증상·오류 메시지·환경·원인·해결·참고 링크)을 읽는다. 답할 때 근거로 기록 번호를 함께 말한다.",
+        {"entry_id": {"type": "integer"}},
+        ["entry_id"],
+    ),
+    _tool(
+        "find_related",
+        "기록 하나와 비슷한 기록(오류 메시지 유사도·겹치는 태그)을 찾는다.",
+        {"entry_id": {"type": "integer"}},
+        ["entry_id"],
+    ),
+    _tool(
+        "list_tags_projects",
+        "이미 쓰고 있는 태그와 프로젝트 이름 목록을 본다. 초안을 만들 때 기존 이름과 맞추는 데 쓴다.",
+        {},
+        [],
+    ),
+    _tool(
+        "draft_entry",
+        "새 트러블슈팅 기록의 '초안'을 만들어 사용자 화면에 카드로 보여 준다. 이 도구는 저장하지 않는다. "
+        "사용자가 카드의 [저장] 버튼을 눌러야 저장된다. 호출한 뒤에는 '초안을 만들었으니 확인 후 저장해 달라'고만 말하고, "
+        "저장했다고 말하지 않는다. title만 필수. 비밀번호·토큰·개인 경로는 넣지 않는다. "
+        "tags는 소문자 짧은 단어(기존 태그 우선), project는 오류가 난 프로젝트 이름.",
+        {
+            "title": {"type": "string", "description": "한 줄 제목(무엇이 어떻게 안 되는지)"},
+            "project": {"type": "string"},
+            "symptom": {"type": "string"},
+            "error_message": {"type": "string", "description": "실제 오류 메시지 원문(없으면 비움, 지어내지 않음)"},
+            "environment": {"type": "string"},
+            "cause": {"type": "string"},
+            "solution": {"type": "string", "description": "해결 방법. Markdown 가능"},
+            "tags": {"type": "array", "items": {"type": "string"}},
+            "links": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {"url": {"type": "string"}, "title": {"type": "string"}},
+                    "required": ["url"],
+                    "additionalProperties": False,
+                },
+            },
+            "status": {"type": "string", "enum": ["resolved", "unresolved"]},
+        },
+        ["title"],
+    ),
+]
+TOOL_NAMES = {t["name"] for t in TOOLS}
+
+
+# ---------- 입력 검증 ----------
+
+
+class _SearchIn(BaseModel):
+    query: str = ""
+    project: str | None = None
+    tag: str | None = None
+    status: Literal["resolved", "unresolved"] | None = None
+    limit: int = Field(default=5, ge=1, le=10)
+
+
+class _IdIn(BaseModel):
+    entry_id: int
+
+
+@dataclass
+class ToolOutcome:
+    content: str
+    is_error: bool = False
+    ui: dict = field(default_factory=dict)  # 패널에 보여 줄 정보(도구 진행 줄, 초안 카드 등)
+
+
+def _plain(snippet_html: str) -> str:
+    return html.unescape(re.sub(r"<[^>]+>", "", snippet_html))
+
+
+def _entry_text(e) -> str:
+    lines = [
+        f"[{e.id}] {e.title}",
+        f"상태: {STATUS_LABELS[e.status]} · 프로젝트: {e.project or '-'} · 태그: {', '.join(e.tag_names) or '-'}",
+    ]
+    for key, title in FIELD_TITLES.items():
+        value = (getattr(e, key) or "").strip()
+        if value:
+            lines += [f"## {title}", value]
+    if e.links:
+        lines.append("## 참고 링크")
+        lines += [f"- {l.title or l.url}: {l.url}" for l in e.links]
+    return "\n".join(lines)
+
+
+def _search(db: Session, args: dict) -> ToolOutcome:
+    p = _SearchIn(**args)
+    result = search_entries(
+        db,
+        SearchParams(
+            q=p.query,
+            project=(p.project or "").strip() or None,
+            tags=tuple(svc.normalize_tags([p.tag] if p.tag else [])),
+            status=p.status,
+            limit=p.limit,
+        ),
+    )
+    label = f"내 기록 검색: “{p.query}” · {result.total}건"
+    if not result.hits:
+        return ToolOutcome(f"'{p.query}'에 해당하는 기록이 없습니다.", ui={"kind": "tool", "label": label})
+    lines = [f"{result.total}건 중 상위 {len(result.hits)}건:"]
+    for h in result.hits:
+        e = h.entry
+        lines.append(f"- [{e.id}] {e.title} ({STATUS_LABELS[e.status]}, 프로젝트: {e.project or '-'})")
+        snippet = _plain(h.snippet_html)
+        if snippet:
+            lines.append(f"  {snippet}")
+    return ToolOutcome("\n".join(lines), ui={"kind": "tool", "label": label, "ids": [h.entry.id for h in result.hits]})
+
+
+def _get(db: Session, args: dict) -> ToolOutcome:
+    p = _IdIn(**args)
+    e = svc.get_entry(db, p.entry_id)
+    if e is None:
+        return ToolOutcome(f"{p.entry_id}번 기록이 없습니다.", is_error=True)
+    return ToolOutcome(_entry_text(e), ui={"kind": "tool", "label": f"기록 읽는 중: No.{e.id:03d}", "ids": [e.id]})
+
+
+def _related(db: Session, args: dict) -> ToolOutcome:
+    p = _IdIn(**args)
+    e = svc.get_entry(db, p.entry_id)
+    if e is None:
+        return ToolOutcome(f"{p.entry_id}번 기록이 없습니다.", is_error=True)
+    rel = related_entries(db, e, limit=5)
+    label = f"비슷한 기록 찾기: No.{e.id:03d} · {len(rel)}건"
+    if not rel:
+        return ToolOutcome("비슷한 기록이 없습니다.", ui={"kind": "tool", "label": label})
+    text = "\n".join(
+        f"- [{r.entry.id}] {r.entry.title} ({STATUS_LABELS[r.entry.status]}, {r.reason})" for r in rel
+    )
+    return ToolOutcome(text, ui={"kind": "tool", "label": label, "ids": [r.entry.id for r in rel]})
+
+
+def _tags_projects(db: Session, args: dict) -> ToolOutcome:
+    tags = ", ".join(f"{n}({c})" for n, c in svc.list_tags(db)) or "-"
+    projects = ", ".join(f"{n}({c})" for n, c in svc.list_projects(db)) or "-"
+    return ToolOutcome(f"태그: {tags}\n프로젝트: {projects}", ui={"kind": "tool", "label": "태그·프로젝트 목록 확인"})
+
+
+def _draft(db: Session, args: dict, conversation_id: int) -> ToolOutcome:
+    data = EntryIn(**{**args, "tags": svc.normalize_tags(args.get("tags") or [])})
+    payload = data.model_dump(mode="json", exclude={"created_at", "visibility"})
+    draft = AgentDraft(conversation_id=conversation_id, payload=payload)
+    db.add(draft)
+    db.commit()
+    return ToolOutcome(
+        f"초안 #{draft.id}을 사용자 화면에 카드로 보여 줬습니다. 아직 저장되지 않았습니다. "
+        "사용자가 [저장]을 누르면 저장됩니다.",
+        ui={"kind": "draft", "draft": {**payload, "id": draft.id, "state": "pending", "entry_id": None}},
+    )
+
+
+def run_tool(db: Session, name: str, args, conversation_id: int) -> ToolOutcome:
+    """모델이 요청한 도구를 실행한다. 입력은 신뢰하지 않고 검증한다."""
+    if name not in TOOL_NAMES:
+        return ToolOutcome(f"알 수 없는 도구입니다: {name}", is_error=True)
+    if not isinstance(args, dict):
+        return ToolOutcome("도구 입력이 올바른 JSON 객체가 아닙니다.", is_error=True)
+    try:
+        if name == "search_entries":
+            return _search(db, args)
+        if name == "get_entry":
+            return _get(db, args)
+        if name == "find_related":
+            return _related(db, args)
+        if name == "list_tags_projects":
+            return _tags_projects(db, args)
+        return _draft(db, args, conversation_id)
+    except ValidationError as exc:
+        first = exc.errors()[0]
+        where = ".".join(str(x) for x in first["loc"]) or "입력"
+        return ToolOutcome(f"입력값 오류({where}): {first['msg']}", is_error=True)

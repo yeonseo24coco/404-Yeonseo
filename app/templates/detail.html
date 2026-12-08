@@ -1,17 +1,18 @@
 {% extends "base.html" %}
 {% block title %}{{ entry.title }} · 404 Yeonseo{% endblock %}
 {% block container_class %}narrow-page{% endblock %}
+{% block body_attrs %}data-entry-id="{{ entry.id }}"{% endblock %}
 {% block content %}
 <article class="panel detail">
   <div class="eyebrow">No.{{ '%03d' % entry.id }}</div>
-  {% if entry.project %}<a class="project" href="/?project={{ entry.project | urlencode }}">{{ entry.project }}</a>{% endif %}
+  {% if entry.project %}<a class="project" href="/entries?project={{ entry.project | urlencode }}">{{ entry.project }}</a>{% endif %}
   <div class="detail-head">
     <h1>{{ entry.title }}</h1>
     <span class="status {{ entry.status }}">{{ STATUS_LABELS[entry.status] }}</span>
   </div>
   <div class="meta">
     <div class="chips">
-      {% for t in entry.tag_names %}<a class="chip" href="/?tag={{ t | urlencode }}">{{ t }}</a>{% endfor %}
+      {% for t in entry.tag_names %}<a class="chip" href="/entries?tag={{ t | urlencode }}">{{ t }}</a>{% endfor %}
     </div>
     <span class="muted">{{ VISIBILITY_LABELS[entry.visibility] }} · 작성 {{ entry.created_at | kst }} · 수정 {{ entry.updated_at | kst }}</span>
   </div>
@@ -43,7 +44,7 @@
 
   <div class="actions">
     <a class="button primary" href="/entries/{{ entry.id }}/edit">수정</a>
-    <a class="button" href="/">목록</a>
+    <a class="button" href="/entries">목록</a>
     <form method="post" action="/entries/{{ entry.id }}/delete" class="inline" style="margin-left:auto"
           onsubmit="return confirm('이 기록을 삭제할까요? 되돌릴 수 없습니다.');">
       <button type="submit" class="button danger">삭제</button>
@@ -65,7 +66,7 @@
       <div class="card-bottom">
         <span class="reason">{{ r.reason }}</span>
         <div class="chips">
-          {% for t in r.shared_tags %}<a class="chip" href="/?tag={{ t | urlencode }}">{{ t }}</a>{% endfor %}
+          {% for t in r.shared_tags %}<a class="chip" href="/entries?tag={{ t | urlencode }}">{{ t }}</a>{% endfor %}
         </div>
       </div>
     </li>

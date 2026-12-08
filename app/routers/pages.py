@@ -1,5 +1,5 @@
 from datetime import UTC, date, datetime
-from urllib.parse import quote
+from urllib.parse import parse_qsl, quote, urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from app.db import get_db
+from app.agent.models import AgentConversation, AgentDraft
 from app.models import STATUSES, Attachment
 from app.services.attachments import (
     MAX_PER_ENTRY,
@@ -47,12 +48,16 @@ def _get_or_404(db: Session, entry_id: int):
     return entry
 
 
-@router.get("/", response_class=HTMLResponse)
-def index(request: Request, db: Session = Depends(get_db)):
+HOME_LIMIT = 9  # 첫 화면에 보여 줄 기록 수(3열 격자 3줄)
+PAGE_SIZE = 21  # 전체 기록 페이지의 한 페이지 기록 수(3열 격자 7줄)
+FILTER_KEYS = ("q", "tag", "project", "status", "date_from", "date_to", "sort")
+
+
+def _search_params(request: Request) -> SearchParams:
     qp = request.query_params
     status_value = qp.get("status") if qp.get("status") in STATUSES else None
     sort = qp.get("sort") if qp.get("sort") in ("relevance", "updated", "created") else "relevance"
-    params = SearchParams(
+    return SearchParams(
         q=qp.get("q", "").strip(),
         tags=tuple(svc.normalize_tags(qp.getlist("tag"))),
         project=qp.get("project", "").strip() or None,
@@ -60,18 +65,61 @@ def index(request: Request, db: Session = Depends(get_db)):
         date_from=_parse_date(qp.get("date_from")),
         date_to=_parse_date(qp.get("date_to")),
         sort=sort,
-        limit=100,
     )
+
+
+def _filter_query(request: Request) -> str:
+    """현재 검색·필터 조건만 담은 쿼리 문자열(빈 값과 page 는 뺀다)."""
+    pairs = [(k, v) for k, v in request.query_params.multi_items() if k in FILTER_KEYS and v.strip()]
+    return urlencode(pairs)
+
+
+def _list_response(request: Request, db: Session, mode: str):
+    params = _search_params(request)
+    filters = _filter_query(request)
+    page, pages = 1, 1
+    if mode == "home":
+        params.limit = HOME_LIMIT
+    else:
+        raw_page = request.query_params.get("page", "1")
+        page = int(raw_page) if raw_page.isdigit() and int(raw_page) > 0 else 1
+        params.limit, params.offset = PAGE_SIZE, (page - 1) * PAGE_SIZE
     result = search_entries(db, params)
+    if mode == "all":
+        pages = max(1, -(-result.total // PAGE_SIZE))
+        if page > pages and result.total:  # 없는 페이지면 마지막 페이지로
+            return RedirectResponse(f"/entries?{urlencode([*parse_qsl(filters), ('page', pages)])}", status.HTTP_303_SEE_OTHER)
+
+    def page_url(n: int) -> str:
+        return "/entries?" + urlencode([*parse_qsl(filters), ("page", n)])
+
     context = {
         "params": params,
         "result": result,
+        "mode": mode,
+        "list_path": "/" if mode == "home" else "/entries",
+        "all_url": "/entries" + (f"?{filters}" if filters else ""),
+        "page": page,
+        "pages": pages,
+        "page_url": page_url,
         "all_tags": svc.list_tags(db),
         "all_projects": svc.list_projects(db),
     }
     # HTMX 요청이면 결과 목록 조각만 돌려준다(실시간 검색).
     template = "_results.html" if request.headers.get("hx-request") else "list.html"
     return templates.TemplateResponse(request, template, context)
+
+
+@router.get("/", response_class=HTMLResponse)
+def index(request: Request, db: Session = Depends(get_db)):
+    """첫 화면: 검색창 + 최근(또는 검색 상위) 10개."""
+    return _list_response(request, db, "home")
+
+
+@router.get("/entries", response_class=HTMLResponse)
+def all_entries(request: Request, db: Session = Depends(get_db)):
+    """전체 기록: 같은 검색·필터 + 페이지 나누기."""
+    return _list_response(request, db, "all")
 
 
 def _form_context(
@@ -135,15 +183,39 @@ async def _read_form(request: Request) -> tuple[dict, EntryIn | None, str | None
     return form, data, None
 
 
+def _pending_draft(db: Session, draft_id, user) -> AgentDraft | None:
+    """디버니가 만든, 이 사용자의 아직 처리 안 된 초안."""
+    if not str(draft_id or "").isdigit():
+        return None
+    draft = db.get(AgentDraft, int(draft_id))
+    if draft is None or draft.status != "pending":
+        return None
+    conv = db.get(AgentConversation, draft.conversation_id)
+    return draft if conv is not None and conv.user_id == user.id else None
+
+
 @router.get("/entries/new", response_class=HTMLResponse)
-def new_entry_page(request: Request, db: Session = Depends(get_db)):
-    empty = {f: "" for f in ENTRY_FIELDS} | {
+def new_entry_page(
+    request: Request, draft: int | None = None, db: Session = Depends(get_db), user=Depends(require_page_user)
+):
+    form = {f: "" for f in ENTRY_FIELDS} | {
         "status": "unresolved",
         "visibility": "private",
         "tags_list": [],
         "links": "",
+        "draft_id": "",
     }
-    return templates.TemplateResponse(request, "form.html", _form_context(db, empty))
+    if (d := _pending_draft(db, draft, user)) is not None:
+        # 디버니 초안을 고친 뒤 저장하기: 초안 내용을 폼에 채운다
+        p = d.payload
+        form.update({f: p.get(f, "") or "" for f in ENTRY_FIELDS})
+        form.update(
+            status=p.get("status", "unresolved"),
+            tags_list=p.get("tags", []),
+            links="\n".join(f"{l.get('title')} | {l['url']}" if l.get("title") else l["url"] for l in p.get("links", [])),
+            draft_id=str(d.id),
+        )
+    return templates.TemplateResponse(request, "form.html", _form_context(db, form))
 
 
 async def _read_images(request: Request, existing: int) -> tuple[list[UploadData], list[int], str | None]:
@@ -166,8 +238,9 @@ async def _read_images(request: Request, existing: int) -> tuple[list[UploadData
 
 
 @router.post("/entries/new", response_class=HTMLResponse)
-async def new_entry_submit(request: Request, db: Session = Depends(get_db)):
+async def new_entry_submit(request: Request, db: Session = Depends(get_db), user=Depends(require_page_user)):
     form, data, error = await _read_form(request)
+    form["draft_id"] = str((await request.form()).get("draft_id", ""))
     uploads, _, image_error = await _read_images(request, existing=0)
     if data is None or image_error:
         return templates.TemplateResponse(
@@ -178,6 +251,9 @@ async def new_entry_submit(request: Request, db: Session = Depends(get_db)):
         )
     entry = svc.create_entry(db, data)
     add_attachments(db, entry, uploads)
+    if (d := _pending_draft(db, form["draft_id"], user)) is not None:
+        d.status, d.entry_id = "saved", entry.id  # 고쳐서 저장한 초안도 처리 완료로
+        db.commit()
     return RedirectResponse(f"/entries/{entry.id}", status_code=status.HTTP_303_SEE_OTHER)
 
 
