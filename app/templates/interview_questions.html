@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}질문 답변 노트 · 면접 노트 · 404 Yeonseo{% endblock %}
+{% block content %}
+{% include "_interview_tabs.html" %}
+<section class="hero iv-hero q-hero">
+  <div class="eyebrow">면접 노트 · 질문 답변</div>
+  <h1>빈출 질문, <span class="accent">내 말로</span> 답해 두기</h1>
+  <p class="muted">질문을 열고 바로 쓰면 돼요. 입력을 멈추면 자동 저장되고, 페이지는 새로 고쳐지지 않아요.
+    다 썼으면 <b>완료로 표시</b>를 눌러 주세요.</p>
+  {% include "_q_progress.html" %}
+  <div class="iv-hero-actions">
+    <a class="button ghost" href="/interview/questions.md">Markdown 내려받기</a>
+  </div>
+</section>
+
+<section class="iv-box q-tools">
+  <form class="q-filter" hx-get="/interview/questions" hx-target="#q-list" hx-push-url="true"
+        hx-trigger="input changed delay:300ms from:#q-search, change, submit">
+    <div class="q-seg" role="radiogroup" aria-label="분류">
+      <label><input type="radio" name="cat" value="" {% if not cat %}checked{% endif %}><span>전체</span></label>
+      {% for k, v in CATEGORIES.items() %}
+      <label><input type="radio" name="cat" value="{{ k }}" {% if cat == k %}checked{% endif %}><span>{{ v }}</span></label>
+      {% endfor %}
+    </div>
+    <div class="q-seg" role="radiogroup" aria-label="상태">
+      <label><input type="radio" name="state" value="" {% if not state %}checked{% endif %}><span>모든 상태</span></label>
+      {% for k, v in STATES.items() %}
+      <label><input type="radio" name="state" value="{{ k }}" {% if state == k %}checked{% endif %}><span>{{ v }}</span></label>
+      {% endfor %}
+    </div>
+    <input type="search" id="q-search" name="q" value="{{ q }}" placeholder="질문·내 답 검색 (예: 트랜잭션)">
+  </form>
+
+  <details class="q-add">
+    <summary>+ 질문 추가</summary>
+    <form hx-post="/interview/questions" hx-target="#q-list" hx-swap="afterbegin"
+          hx-on::after-request="if (event.detail.successful) this.reset()" class="q-edit-form">
+      <input name="question" maxlength="500" required placeholder="예: Spring Security 필터 체인을 설명해 주세요">
+      <div class="q-edit-row">
+        <select name="category">{% for k, v in CATEGORIES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+        <input name="topic" maxlength="40" placeholder="주제(예: Spring)">
+      </div>
+      <textarea name="note" rows="2" placeholder="힌트·꼬리질문 메모(선택)"></textarea>
+      <button type="submit" class="button primary small">추가</button>
+      <p id="q-add-error"></p>
+    </form>
+  </details>
+</section>
+
+<div id="q-list" class="q-list">
+  {% include "_q_list.html" %}
+</div>
+{% endblock %}

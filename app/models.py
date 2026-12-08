@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Column,
     Computed,
@@ -12,25 +13,43 @@ from sqlalchemy import (
     Text,
     func,
 )
-from sqlalchemy.dialects.postgresql import TSVECTOR
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 STATUSES = ("unresolved", "resolved")
 VISIBILITIES = ("private", "public")
 
-# 검색용 생성 컬럼(generated column). 실제 정의는 migrations/versions/0001_initial.py 와 같아야 한다.
+# 검색용 생성 컬럼(generated column). 실제 정의는 가장 최근 마이그레이션(0007)과 같아야 한다.
 # - search_text: 모든 칸을 이어 붙인 텍스트. pg_trgm GIN 인덱스로 한글·영어 부분 일치(ILIKE)를 빠르게 한다.
 # - search_tsv: 'simple' 설정의 tsvector. 제목(A) > 오류 메시지(B) > 나머지(C) 가중치로 랭킹 보조에 쓴다.
 SEARCH_TEXT_SQL = (
-    "title || ' ' || symptom || ' ' || error_message || ' ' || environment"
-    " || ' ' || cause || ' ' || solution"
+    "title || ' ' || project || ' ' || symptom || ' ' || error_message || ' ' || environment"
+    " || ' ' || attempts || ' ' || cause || ' ' || solution || ' ' || prevention"
+    " || ' ' || lessons || ' ' || my_role"
 )
 SEARCH_TSV_SQL = (
     "setweight(to_tsvector('simple'::regconfig, title), 'A')"
     " || setweight(to_tsvector('simple'::regconfig, error_message), 'B')"
     " || setweight(to_tsvector('simple'::regconfig, symptom || ' ' || environment"
-    " || ' ' || cause || ' ' || solution), 'C')"
+    " || ' ' || attempts || ' ' || cause || ' ' || solution || ' ' || prevention || ' ' || lessons), 'C')"
 )
+
+# 기록의 글 칸(제목 제외). 화면·내보내기·디버니가 이 순서를 따른다.
+TEXT_FIELDS = (
+    "symptom", "error_message", "environment", "attempts",
+    "cause", "solution", "prevention", "lessons", "my_role",
+)
+FIELD_LABELS = {
+    "symptom": "증상",
+    "error_message": "오류 메시지",
+    "environment": "환경",
+    "attempts": "시도한 것",
+    "cause": "원인",
+    "solution": "해결",
+    "prevention": "재발 방지",
+    "lessons": "배운 점",
+    "my_role": "내 역할",
+}
 
 
 class Base(DeclarativeBase):
@@ -57,6 +76,25 @@ class User(Base):
     )
 
 
+class ApiToken(Base):
+    """MCP 서버·스크립트용 개인 API 토큰. 원문은 발급할 때 한 번만 보여 주고 SHA-256 해시만 저장한다."""
+
+    __tablename__ = "api_token"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(100))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    prefix: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    user: Mapped[User] = relationship()
+
+
 class Tag(Base):
     __tablename__ = "tag"
 
@@ -73,12 +111,21 @@ class Entry(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     title: Mapped[str] = mapped_column(String(200))
+    # 오류가 난 프로젝트 이름(예: 404-yeonseo). 비워도 된다.
+    project: Mapped[str] = mapped_column(String(100), default="", server_default="")
     # 템플릿 칸. 비워도 저장되도록 기본값은 빈 문자열.
     symptom: Mapped[str] = mapped_column(Text, default="", server_default="")
     error_message: Mapped[str] = mapped_column(Text, default="", server_default="")
     environment: Mapped[str] = mapped_column(Text, default="", server_default="")
     cause: Mapped[str] = mapped_column(Text, default="", server_default="")
     solution: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # 과정과 회고(0007): 어떻게 원인을 좁혔는지, 재발을 어떻게 막았는지, 배운 점, 팀에서 내 역할
+    attempts: Mapped[str] = mapped_column(Text, default="", server_default="")
+    prevention: Mapped[str] = mapped_column(Text, default="", server_default="")
+    lessons: Mapped[str] = mapped_column(Text, default="", server_default="")
+    my_role: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # 면접 노트 대표 사례(⭐)
+    starred: Mapped[bool] = mapped_column(default=False, server_default="false")
     status: Mapped[str] = mapped_column(String(20), default="unresolved", server_default="unresolved")
     visibility: Mapped[str] = mapped_column(String(20), default="private", server_default="private")
     created_at: Mapped[datetime] = mapped_column(
@@ -93,7 +140,147 @@ class Entry(Base):
     tags: Mapped[list[Tag]] = relationship(
         secondary=entry_tag, order_by=Tag.name, lazy="selectin"
     )
+    links: Mapped[list["ReferenceLink"]] = relationship(
+        order_by="ReferenceLink.position",
+        lazy="selectin",
+        cascade="all, delete-orphan",
+    )
+    attachments: Mapped[list["Attachment"]] = relationship(
+        order_by="Attachment.id",
+        lazy="selectin",
+        cascade="all, delete-orphan",
+    )
 
     @property
     def tag_names(self) -> list[str]:
         return [t.name for t in self.tags]
+
+
+class InterviewCard(Base):
+    """면접 노트 STAR 카드. 빈 칸은 기록 내용으로 만든 자동 초안을 보여 준다(app/services/interview.py)."""
+
+    __tablename__ = "interview_card"
+
+    entry_id: Mapped[int] = mapped_column(ForeignKey("entry.id", ondelete="CASCADE"), primary_key=True)
+    situation: Mapped[str] = mapped_column(Text, default="", server_default="")
+    task: Mapped[str] = mapped_column(Text, default="", server_default="")
+    action: Mapped[str] = mapped_column(Text, default="", server_default="")
+    result: Mapped[str] = mapped_column(Text, default="", server_default="")
+    impact: Mapped[str] = mapped_column(Text, default="", server_default="")  # 결과를 숫자로(예: 403 오류 0건)
+    practice_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    last_practiced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class InterviewQuestion(Base):
+    """면접 질문 답변 노트: 빈출 질문에 내 답을 직접 서술한다(LLM 없음)."""
+
+    __tablename__ = "interview_question"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    category: Mapped[str] = mapped_column(String(16), default="tech", server_default="tech")  # tech | personal
+    topic: Mapped[str] = mapped_column(String(40), default="", server_default="")  # Java, Spring, DB, 네트워크 …
+    question: Mapped[str] = mapped_column(Text)
+    note: Mapped[str] = mapped_column(Text, default="", server_default="")  # 힌트·꼬리질문 메모
+    answer: Mapped[str] = mapped_column(Text, default="", server_default="")
+    status: Mapped[str] = mapped_column(String(16), default="todo", server_default="todo")  # todo | draft | done
+    source: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    sort_order: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # 디버니 채점 결과(점수·틀린 내용·빠진 핵심·필요 없는 부분)와 채점한 때의 답
+    grade: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    graded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    graded_answer: Mapped[str] = mapped_column(Text, default="", server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ResumeVersion(Base):
+    """이력서 초안 버전(기본, 공고 맞춤 …). 개인정보 칸은 두지 않는다."""
+
+    __tablename__ = "resume_version"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    posting: Mapped[str] = mapped_column(Text, default="", server_default="")  # 공고 원문(4-C)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ResumeProject(Base):
+    """버전 안의 프로젝트 블록: 소개 한 줄, 기간·인원, 기술, 역할."""
+
+    __tablename__ = "resume_project"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    version_id: Mapped[int] = mapped_column(ForeignKey("resume_version.id", ondelete="CASCADE"))
+    project: Mapped[str] = mapped_column(String(100))
+    included: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    sort_order: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    intro: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    period: Mapped[str] = mapped_column(String(60), default="", server_default="")
+    team: Mapped[str] = mapped_column(String(60), default="", server_default="")
+    tech: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    role: Mapped[str] = mapped_column(String(300), default="", server_default="")
+
+    items: Mapped[list["ResumeItem"]] = relationship(
+        order_by="ResumeItem.sort_order, ResumeItem.id", cascade="all, delete-orphan", lazy="selectin"
+    )
+
+
+class ResumeItem(Base):
+    """불릿 한 줄. entry_id 가 있으면 그 기록이 근거, 없으면 직접 작성."""
+
+    __tablename__ = "resume_item"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("resume_project.id", ondelete="CASCADE"))
+    entry_id: Mapped[int | None] = mapped_column(ForeignKey("entry.id", ondelete="SET NULL"), nullable=True)
+    text: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    sort_order: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    polished: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # 디버니로 다듬음(4-B)
+
+
+class InterviewPractice(Base):
+    """디버니 모의 면접에서 답한 질문 하나와 피드백(4-B). 답변 원문은 대화 기록에만 있다."""
+
+    __tablename__ = "interview_practice"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    entry_id: Mapped[int] = mapped_column(ForeignKey("entry.id", ondelete="CASCADE"))
+    conversation_id: Mapped[int | None] = mapped_column(
+        ForeignKey("agent_conversation.id", ondelete="SET NULL"), nullable=True
+    )
+    question_no: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    question: Mapped[str] = mapped_column(Text, default="", server_default="")
+    ratings: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")  # 항목: good | improve
+    strengths: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    improvements: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Attachment(Base):
+    """첨부 이미지. 파일은 upload_dir/stored_name 에, 여기에는 정보만 저장한다."""
+
+    __tablename__ = "attachment"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    entry_id: Mapped[int] = mapped_column(ForeignKey("entry.id", ondelete="CASCADE"))
+    original_name: Mapped[str] = mapped_column(String(255))
+    stored_name: Mapped[str] = mapped_column(String(64), unique=True)
+    content_type: Mapped[str] = mapped_column(String(32))
+    size: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class ReferenceLink(Base):
+    """참고 링크. 기록 하나에 여러 개, 입력한 순서(position)대로 보여 준다."""
+
+    __tablename__ = "reference_link"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    entry_id: Mapped[int] = mapped_column(ForeignKey("entry.id", ondelete="CASCADE"))
+    url: Mapped[str] = mapped_column(String(2000))
+    title: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

@@ -1,41 +1,67 @@
 {% extends "base.html" %}
+{% block title %}{% if mode == "all" %}전체 기록 · {% endif %}404 Yeonseo{% endblock %}
 {% block content %}
-<form id="search" class="search card" method="get" action="/"
-      hx-get="/" hx-target="#results" hx-push-url="true"
-      hx-trigger="input changed delay:300ms from:#q, change, submit">
-  <input id="q" name="q" type="search" value="{{ params.q }}" autofocus
-         placeholder="오류 메시지나 키워드로 검색 (예: Connection refused, 포트 충돌)">
-  <div class="filters">
-    <label>태그
-      <select name="tag">
-        <option value="">전체</option>
-        {% for name, count in all_tags %}
-        <option value="{{ name }}" {% if name in params.tags %}selected{% endif %}>{{ name }} ({{ count }})</option>
-        {% endfor %}
-      </select>
-    </label>
-    <label>상태
-      <select name="status">
-        <option value="">전체</option>
-        {% for value, label in STATUS_LABELS.items() %}
-        <option value="{{ value }}" {% if params.status == value %}selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <label>작성일
-      <input type="date" name="date_from" value="{{ params.date_from or '' }}"> ~
-      <input type="date" name="date_to" value="{{ params.date_to or '' }}">
-    </label>
-    <label>정렬
-      <select name="sort">
-        <option value="relevance" {% if params.sort == 'relevance' %}selected{% endif %}>관련도</option>
-        <option value="updated" {% if params.sort == 'updated' %}selected{% endif %}>최근 수정</option>
-        <option value="created" {% if params.sort == 'created' %}selected{% endif %}>최근 작성</option>
-      </select>
-    </label>
-    <noscript><button type="submit" class="button">검색</button></noscript>
-  </div>
-</form>
+<section class="hero{% if mode == 'all' %} hero-compact{% endif %}">
+  {% if mode == "all" %}
+  <div class="eyebrow">전체 기록</div>
+  <h1>모든 트러블슈팅 기록</h1>
+  {% else %}
+  <div class="eyebrow">나의 트러블슈팅 노트</div>
+  <h1>그 오류, <span class="accent">전에 해결했던</span> 거예요</h1>
+  <p>오류 메시지 한 조각이나 키워드만 넣어 보세요. 한글·영어 모두 찾아 드려요.</p>
+  {% include "_peek.html" %}
+  {% endif %}
+
+  <form id="search" class="search" method="get" action="{{ list_path }}"
+        hx-get="{{ list_path }}" hx-target="#results" hx-push-url="true"
+        hx-trigger="input changed delay:300ms from:#q, change, submit">
+    <div class="search-box">
+      <input id="q" name="q" type="search" value="{{ params.q }}" autofocus
+             placeholder="예: Connection refused, 포트 충돌, NullPointerException">
+    </div>
+    <div class="filters">
+      <label>태그
+        <select name="tag">
+          <option value="">전체</option>
+          {% for name, count in all_tags %}
+          <option value="{{ name }}" {% if name in params.tags %}selected{% endif %}>{{ name }} ({{ count }})</option>
+          {% endfor %}
+        </select>
+      </label>
+      {% if all_projects %}
+      <label>프로젝트
+        <select name="project">
+          <option value="">전체</option>
+          {% for name, count in all_projects %}
+          <option value="{{ name }}" {% if params.project == name %}selected{% endif %}>{{ name }} ({{ count }})</option>
+          {% endfor %}
+        </select>
+      </label>
+      {% endif %}
+      <label>상태
+        <select name="status">
+          <option value="">전체</option>
+          {% for value, label in STATUS_LABELS.items() %}
+          <option value="{{ value }}" {% if params.status == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>작성일
+        <input type="date" name="date_from" value="{{ params.date_from or '' }}"> ~
+        <input type="date" name="date_to" value="{{ params.date_to or '' }}">
+      </label>
+      <label>정렬
+        <select name="sort">
+          <option value="relevance" {% if params.sort == 'relevance' %}selected{% endif %}>관련도</option>
+          <option value="updated" {% if params.sort == 'updated' %}selected{% endif %}>최근 수정</option>
+          <option value="created" {% if params.sort == 'created' %}selected{% endif %}>최근 작성</option>
+        </select>
+      </label>
+      <noscript><button type="submit" class="button">검색</button></noscript>
+    </div>
+  </form>
+</section>
+
 <div id="results">
   {% include "_results.html" %}
 </div>

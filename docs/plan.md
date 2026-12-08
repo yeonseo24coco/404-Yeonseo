@@ -1,6 +1,6 @@
 # 404 Yeonseo 계획서 (트러블슈팅 기록 홈페이지)
 
-기준일: 2026-12-08
+기준일: 2026-12-08 · 진행 현황 반영: 2026-12-08 (아래 "진행 현황" 참고)
 
 > Claude Code용 메모: 이 문서는 구현 계획이다. 단계(0~4) 순서대로 구현하고, 각 단계의 "완료 기준"을 넘긴 뒤 다음 단계로 간다. 1단계(MVP)는 LLM 없이 동작해야 한다. 버전·API는 착수 시 공식 문서로 확인한다(이 문서에서는 미검증).
 
@@ -10,6 +10,31 @@
 - 스택: Python 단일(FastAPI + Jinja2/HTMX 화면 + MCP Python SDK) + PostgreSQL (2026-12-08 결정). Docker Compose로 한 번에 띄운다.
 - MVP는 LLM 없이 기록·태그·검색만 갖춘다. 이후 단계에서 기존 메모 import 스크립트, MCP 서버, 임베딩/RAG 기능을 붙인다.
 - 개발은 로컬 PC에서 먼저 하고, 배포 방식은 나중에 정한다.
+
+## 진행 현황 (2026-12-08)
+
+| 단계 | 상태 | 내용 | 완료 기준 |
+| --- | --- | --- | --- |
+| 0단계 환경 | ✅ 완료 | Docker Compose(PostgreSQL 18 + 앱 + 자동 백업), Alembic, 한글 trigram 검색 검증 | 한 명령으로 실행 ✅ |
+| 1단계 MVP | ✅ 완료 | 기록 CRUD, 템플릿, 태그, 전문 검색·하이라이트, 필터·정렬, 해결 상태, 로그인(JWT httpOnly 쿠키), Markdown 미리보기 | 실제 오류 10건 기록·검색 ✅ (현재 40건) |
+| 2단계 편의 기능 | 🟡 거의 완료 | 참고 링크, 이미지 첨부, 백업(DB + 이미지), Markdown 내보내기·가져오기, 관련 기록 추천, MCP 서버, Stack Overflow MCP 연결, 프로젝트 칸 | 기존 메모 이관(발표 자료·이슈표 39건) ✅, 자동 백업 ✅ · 공개 페이지는 배포 결정 후 |
+| 3-1 디버니 웹 에이전트 | ✅ 구현 | 웹 오른쪽 채팅 패널, Claude API + 서버 도구 5개, 저장 확인 게이트, 마스킹, 하루 예산 | 실제 Claude 대화 사용성 확인 필요 |
+| 3-2 의미 검색 | ⏳ 예정 | pgvector + 임베딩, hybrid search | 키워드로 못 찾던 사례를 찾음 |
+| 기록 칸 보강 | ✅ 완료 | 시도한 것·재발 방지·배운 점·내 역할 칸, 기존 기록 9건 정리 | - |
+| 면접 노트 (새 단계) | 📝 기획·목업 | ⭐ 대표 사례, STAR 카드, 키워드 지도, 디버니 모의 면접 (아래 "면접 노트" 참고) | - |
+| 4단계 해결 제안 RAG | 🟡 일부 | 디버니가 내 기록을 근거로 해결 제안(번호로 근거 표시). 질문 게시·AI 답글은 미구현 | - |
+
+### 계획과 달라진 점 (이유)
+
+| 항목 | 계획 | 실제 | 이유 |
+| --- | --- | --- | --- |
+| 에이전트 위치 | MCP 서버 먼저, Agent는 이후 | MCP 서버(Claude Code) + 웹 채팅 에이전트(디버니) 둘 다 | 과제 주제(Agent 기반 전환)를 웹 서비스 안에서 시연하기 위해. 도구 로직은 둘이 공유 |
+| 3단계 시작 시점 | 기록 200건 이상일 때 | 기록 40건에서 3-1 시작 | 과제 일정. 대신 의미 검색(3-2)은 기록이 더 쌓인 뒤로 미룸 |
+| LLM 모델 | 미정 | Claude Haiku 5.5 (`.env`로 변경 가능) | 기록 초안·검색 위주라 저렴한 모델로 충분, 하루 예산 $1로 비용 상한 |
+| 기록 칸 | 증상·오류·환경·원인·해결 | + 시도한 것·재발 방지·배운 점·내 역할, 프로젝트 | 트러블슈팅의 핵심(가설과 검증, 재발 방지, 회고)을 남기고 면접 답변 재료로 쓰기 위해 |
+| 저장 경로 | 모든 쓰기는 API | 유지. 에이전트도 초안만 만들고 저장은 사용자 확인 후 서버가 함 | 설계 원칙 "Agent는 초안과 제안만" 그대로 |
+| 화면 | Jinja2 + HTMX | 유지 + 핑크 테마, 도트 폰트(갈무리) + Noto Sans KR, 캐릭터 디버니 | 개인 서비스의 정체성·포트폴리오 인상 |
+| 첫 화면 | 목록 | 검색 + 최근 9개, 전체 기록은 `/entries`(21개씩) | 3열 격자에 맞춤, 기록 증가 대응 |
 
 ## 과제 정의: 기존 수작업 프로세스와 Pain Point
 
@@ -142,12 +167,12 @@ Python 하나로 백엔드, 화면, MCP 서버, Agent를 모두 만든다. 앱�
 
 | 계층 | 기술 | 역할 |
 | --- | --- | --- |
-| 백엔드 | FastAPI | REST API, JWT 인증, 검색 쿼리 |
-| 화면 | Jinja2 + HTMX | 작성·목록·상세·검색 화면. 나중에 React로 교체 가능 |
-| DB | PostgreSQL + pg_trgm, 3단계부터 pgvector | 기록 저장, 전문 검색 |
-| DB 접근 | SQLAlchemy + Alembic | 모델 정의, 마이그레이션 |
-| MCP 서버 | MCP Python SDK | Claude Desktop·Claude Code에 조회·기록 도구 제공 |
-| Agent | LLM API + tool calling. LangGraph 등은 학습용 선택 | 기록·검색·해결 제안 Agent |
+| 백엔드 | FastAPI | REST API, JWT 인증(쿠키 + 개인 API 토큰), 검색 쿼리 |
+| 화면 | Jinja2 + HTMX | 작성·목록·상세·검색 화면, 디버니 채팅 패널(SSE 스트리밍). 나중에 React로 교체 가능 |
+| DB | PostgreSQL 18 + pg_trgm, 3-2단계부터 pgvector | 기록 저장, 전문 검색, 관련 기록 유사도 |
+| DB 접근 | SQLAlchemy + Alembic | 모델 정의, 마이그레이션(현재 0007) |
+| MCP 서버 | MCP Python SDK 2.x (`MCPServer`) | Claude Code에 검색·조회·저장·해결 추가 도구 제공 |
+| Agent | Anthropic SDK 2.x + Claude API(Haiku 5.5), tool calling 직접 루프 | 디버니: 해결 제안, 기록 초안(확인 게이트), 비슷한 기록 |
 | import 스크립트 | Python 스크립트 | 기존 Markdown 기록 이관 |
 | 실행 환경 | Docker Compose | PostgreSQL + 앱을 한 번에 실행 |
 
@@ -170,11 +195,15 @@ MVP는 웹 화면 → FastAPI 앱 → PostgreSQL 구성이다. MCP 서버, impor
 
 | 테이블 | 주요 컬럼 | 비고 |
 | --- | --- | --- |
-| entry | id, title, symptom, error_message, environment, cause, solution, status, visibility, created_at, updated_at | 템플릿 칸이 곧 컬럼. 긴 칸은 Markdown 텍스트 |
+| entry | id, title, project, symptom, error_message, environment, attempts, cause, solution, prevention, lessons, my_role, status, visibility, created_at, updated_at (+ 검색용 생성 컬럼) | 템플릿 칸이 곧 컬럼. 긴 칸은 Markdown 텍스트 |
 | tag | id, name(unique) | |
 | entry_tag | entry_id, tag_id | N:M 연결 테이블 |
-| reference_link | id, entry_id, url, title | 참고 링크, 2단계로 미뤄도 됨 |
-| entry_embedding | entry_id, embedding(vector), model | 3단계에서만 추가 |
+| reference_link | id, entry_id, url, title, position | 참고 링크 (2단계 구현) |
+| attachment | id, entry_id, original_name, stored_name(uuid), content_type, size | 에러 화면 이미지. 파일은 `uploads/` (2단계 구현) |
+| app_user, api_token | 계정 / 개인 API 토큰(SHA-256 해시만 저장) | MCP 서버 인증 |
+| agent_conversation, agent_message | 디버니 대화. 메시지는 Messages API 형식 그대로(덧붙이기만) | 3-1단계 |
+| agent_usage, agent_draft | 요청별 토큰·예상 비용 / 저장 대기 중인 초안 | 하루 예산, 확인 게이트 |
+| entry_embedding | entry_id, embedding(vector), model | 3-2단계에서 추가 예정 |
 
 **API 초안**: `GET /api/entries?q=&tag=&status=`(검색·목록), `POST /api/entries`, `GET·PUT·DELETE /api/entries/{id}`, `GET /api/tags`.
 
@@ -219,6 +248,9 @@ Agent 구현은 LLM 없는 MVP 이후에 한다. MCP 서버는 LLM 비용이 들
 3. **2단계: 편의 기능**. 이미지 첨부, 백업/Markdown 내보내기, Python import 스크립트, 관련 기록 추천, MCP 서버(조회·기록 도구)와 Stack Overflow MCP 연결, 포트폴리오용 공개 페이지(정적 export, 배포 방식 결정 후). 완료 기준: 기존 메모 이관 완료, 자동 백업 동작.
 4. **3단계: 검색 Agent + 기록 Agent**. pgvector + 임베딩, hybrid search(키워드와 의미 점수 결합). 기록 Agent는 붙여넣은 로그로 기록 초안을 만든다. 완료 기준: 키워드로 못 찾던 사례를 찾아내고, 기록 초안을 크게 고치지 않고 저장할 수 있음.
 5. **4단계: 해결 제안 Agent(RAG)·질문 게시 + AI 답글 + 정리 Agent(선택)**. 내 기록을 근거로 답하고 출처 기록 링크를 함께 표시. 완료 기준: 답마다 근거 기록이 붙고, 근거 없으면 "기록 없음"이라고 답함.
+6. **면접 노트 (추가 단계)**. 트러블슈팅 기록을 면접 답변으로 재사용. 4-A(LLM 없음): ⭐ 대표 사례, STAR 카드(증상→S, 목표→T, 시도한 것·해결→A, 결과·재발 방지·배운 점→R), 1분 스크립트, 기술 키워드 지도, 한 장 요약. 4-B(디버니): STAR 다듬기, 꼬리질문 생성, 모의 면접과 피드백. 원칙: 기록에 없는 경험은 지어내지 않고 빈칸을 알려 준다. 목업: `docs/mockups/interview-*.png`. 완료 기준: 프로젝트별 대표 사례 2개 이상이 STAR 카드와 1분 스크립트를 갖춤.
+
+> 진행 상태는 위 "진행 현황" 표를 기준으로 한다(2026-12-08: 0·1단계 완료, 2단계 거의 완료, 3-1 구현, 면접 노트 기획).
 
 ## 리스크·결정 사항
 
@@ -239,5 +271,12 @@ Agent 구현은 LLM 없는 MVP 이후에 한다. MCP 서버는 LLM 비용이 들
 | 기존 기록 | Markdown 파일 | 2단계 import 스크립트로 이관 |
 | 인증 | JWT | localStorage가 아닌 httpOnly 쿠키에 저장해 XSS 탈취 위험을 줄인다 |
 | GitHub repository | 생성함 | 포트폴리오에 공개 페이지와 함께 링크 |
+| DB·실행 환경 | PostgreSQL 18, Docker Compose(DB 5433 포트, 앱 8000, 자동 백업) | 18은 안정 버전(19는 출시 직후). 로컬 설치 PG(5432)와 충돌 피함 |
+| 디버니 에이전트 | 웹 채팅(A안): FastAPI가 Claude API 호출, 서버가 도구 실행 | Claude Code(MCP)와 같은 도구 로직 재사용. API 키는 `.env`에만 |
+| 에이전트 모델·비용 | Claude Haiku 5.5, 하루 예산 $1, 프롬프트 캐싱 | 비용 상한을 코드로 강제. 실제 청구는 Claude Console 기준 |
+| 저장 확인 게이트 | 에이전트는 초안만 만들고, 저장은 사용자가 [저장]을 눌러야 서버가 실행 | 설계 원칙 "사람이 확인한 뒤 저장" |
+| 민감정보 | 외부 API로 보내기 전에 서버에서 마스킹(키·토큰·비밀번호·이메일·사용자 경로) | 보안 주의 항목 반영 |
+| 디자인 | 밝은 테마 기본 + 핑크, 갈무리(도트) 제목 + Noto Sans KR 본문, 캐릭터 디버니 | 개인 서비스 정체성 |
+| Git 운영 | 커밋은 자주, push는 하루 한 번(오후 5시경) | 사용자 결정 |
 
 포트폴리오용 공개를 위해 entry에 `visibility`(private/public) 컬럼을 두고, 공개 내보내기 전에 민감정보를 한 번 더 확인한다.

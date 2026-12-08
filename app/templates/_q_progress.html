@@ -1,0 +1,7 @@
+<div class="q-progress" id="q-progress" {% if oob %}hx-swap-oob="true"{% endif %}>
+  <div class="q-progress-nums">
+    <span><b>{{ progress.done }}</b> / {{ progress.total }} 완료</span>
+    <span class="muted">작성 중 {{ progress.draft }} · 미작성 {{ progress.todo }}</span>
+  </div>
+  <div class="bar"><i style="width:{{ progress.percent }}%"></i><i class="draft" style="width:{{ (progress.draft * 100 // progress.total) if progress.total else 0 }}%"></i></div>
+</div>

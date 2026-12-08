@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>404 Yeonseo — 면접 노트 목업</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="../../app/static/app.css">
+<style>
+  body { width: 1440px; height: 900px; overflow: hidden; }
+  .wrap { display: grid; grid-template-columns: 1fr 470px; gap: 1.2rem; padding: 1.2rem 1.6rem; height: calc(900px - 59px); }
+  .col { display: flex; flex-direction: column; gap: 1rem; min-height: 0; }
+  nav .button.on { color: var(--accent); background: var(--accent-soft); }
+  .hero.iv { margin: 0; padding: 1.3rem 1.6rem; }
+  .hero.iv h1 { font-size: 22px; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: .7rem; margin-top: 1rem; }
+  .stat { background: var(--surface-2); border-radius: 14px; padding: .65rem .8rem; }
+  .stat .k { font-size: .75rem; color: var(--muted); }
+  .stat .v { font: 700 22px/1.3 var(--pixel); color: var(--text-strong); }
+  .stat .v small { font: 400 11px var(--pixel); color: var(--muted); }
+  .bar { height: 6px; border-radius: 6px; background: var(--border); margin-top: .35rem; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); border-radius: 6px; }
+  .box { background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); padding: 1rem 1.2rem; }
+  .box h2 { font: 700 14px/1.2 Galmuri14, var(--pixel); margin: 0 0 .7rem; display: flex; align-items: center; gap: .5rem; }
+  .box h2 .hint { font: 400 .75rem var(--sans); color: var(--muted); }
+  .kw { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+  .kw span { border-radius: 999px; padding: .15rem .7rem; background: var(--accent-soft); color: var(--accent-strong); font-weight: 600; }
+  .kw span b { font: 400 11px var(--pixel); margin-left: .3rem; opacity: .75; }
+  .kw .s3 { font-size: .78rem; } .kw .s4 { font-size: .85rem; } .kw .s5 { font-size: .95rem; } .kw .s8 { font-size: 1.05rem; } .kw .s10 { font-size: 1.15rem; }
+  .kw .gap { background: transparent; border: 1.5px dashed var(--warn); color: var(--warn); font-weight: 500; font-size: .78rem; }
+  .tabs { display: flex; gap: .35rem; margin-bottom: .7rem; }
+  .tabs span { font-size: .8rem; padding: .25rem .8rem; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--muted); }
+  .tabs span.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .cases { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
+  .case { display: grid; grid-template-columns: 22px 64px 1fr auto auto; align-items: center; gap: .6rem; padding: .55rem .75rem; border-radius: 12px; background: var(--surface-2); font-size: .85rem; }
+  .case.sel { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+  .case .star { color: #f5b301; font-size: 1rem; }
+  .case .no { font: 400 11px var(--pixel); color: var(--muted); }
+  .case .t { font-weight: 600; color: var(--text-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pill { font: 400 11px var(--pixel); padding: .1rem .5rem; border-radius: 999px; white-space: nowrap; }
+  .pill.done { background: #dff5ec; color: var(--ok); } .pill.wip { background: #fff1d6; color: var(--warn); } .pill.none { background: var(--border); color: var(--muted); }
+  .case .prac { font: 400 11px var(--pixel); color: var(--muted); white-space: nowrap; }
+  .card-star { display: flex; flex-direction: column; gap: .55rem; min-height: 0; overflow: hidden; }
+  .card-star .top { display: flex; justify-content: space-between; align-items: center; }
+  .card-star h3 { margin: .1rem 0 0; font-size: 1rem; color: var(--text-strong); }
+  .star-row { display: grid; grid-template-columns: 26px 1fr; gap: .55rem; font-size: .82rem; line-height: 1.55; }
+  .star-row .l { width: 26px; height: 26px; border-radius: 8px; background: var(--accent); color: #fff; display: grid; place-items: center; font: 700 11px var(--pixel); }
+  .star-row code { font-size: .78em; background: var(--accent-soft); color: var(--accent-strong); padding: 0 .3rem; border-radius: 5px; }
+  .blank { border: 1.5px dashed var(--warn); background: #fff8ea; color: var(--warn); border-radius: 10px; padding: .4rem .6rem; font-size: .78rem; }
+  .script { display: flex; justify-content: space-between; align-items: center; background: var(--surface-2); border-radius: 12px; padding: .5rem .75rem; font-size: .8rem; }
+  .script b { font: 700 14px var(--pixel); color: var(--accent-strong); }
+  .fq { margin: 0; padding-left: 1.1rem; font-size: .8rem; line-height: 1.6; }
+  .fq li::marker { color: var(--accent); }
+  .ai-tag { font: 400 11px var(--pixel); color: var(--accent-strong); background: var(--accent-soft); padding: .05rem .45rem; border-radius: 999px; }
+  .acts { display: flex; gap: .4rem; margin-top: auto; }
+  .acts .button { font-size: .82rem; padding: .4rem .9rem; }
+  .acts .button.primary img { width: 18px; height: 18px; image-rendering: pixelated; background: #fff; border-radius: 50%; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#"><span class="code">404</span> Yeonseo</a>
+  <nav>
+    <a class="button ghost" href="#">기록</a>
+    <a class="button ghost on" href="#">면접 노트</a>
+    <a class="button ghost" href="#">내보내기</a>
+    <button type="button" class="icon-button">◐</button>
+    <a class="button primary" href="#">+ 새 기록</a>
+    <a class="button ghost" href="#">로그아웃</a>
+  </nav>
+</header>
+
+<div class="wrap">
+  <div class="col">
+    <section class="hero iv">
+      <div class="eyebrow">면접 노트</div>
+      <h1>말할 수 있는 <span class="accent">트러블슈팅</span> 만들기</h1>
+      <div class="stats">
+        <div class="stat"><div class="k">⭐ 대표 사례</div><div class="v">5 <small>/ 목표 6</small></div><div class="bar"><i style="width:83%"></i></div></div>
+        <div class="stat"><div class="k">STAR 카드 작성</div><div class="v">3 <small>/ 5</small></div><div class="bar"><i style="width:60%"></i></div></div>
+        <div class="stat"><div class="k">모의 면접 연습</div><div class="v">7<small>회</small></div><div class="bar"><i style="width:70%"></i></div></div>
+        <div class="stat"><div class="k">다시 볼 때 된 사례</div><div class="v">2<small>건 · 6일 전</small></div><div class="bar"><i style="width:35%;background:var(--warn)"></i></div></div>
+      </div>
+    </section>
+
+    <section class="box">
+      <h2>기술 키워드 지도 <span class="hint">내 기록의 태그 · 숫자는 사례 수</span></h2>
+      <div class="kw">
+        <span class="s10">kopis<b>10</b></span><span class="s8">동기화<b>8</b></span><span class="s5">관리자<b>5</b></span>
+        <span class="s4">java<b>4</b></span><span class="s4">spring<b>4</b></span><span class="s3">spring-security<b>3</b></span>
+        <span class="s3">jpa<b>3</b></span><span class="s3">jwt<b>3</b></span><span class="s3">react<b>3</b></span>
+        <span class="s3">mariadb<b>3</b></span><span class="s3">servlet<b>3</b></span><span class="s3">git<b>3</b></span>
+        <span class="gap">비어 있음: 테스트 코드</span><span class="gap">비어 있음: 배포·CI</span><span class="gap">비어 있음: 성능</span>
+      </div>
+    </section>
+
+    <section class="box" style="flex:1">
+      <h2>대표 사례 <span class="hint">프로젝트별 2~3개 권장 · ⭐ 표시한 기록</span></h2>
+      <div class="tabs"><span class="on">ticketOn 4</span><span>teamBox 1</span><span>404-yeonseo 0</span></div>
+      <ul class="cases">
+        <li class="case sel"><span class="star">★</span><span class="no">No.002</span><span class="t">로그인 후 변경 요청이 403 CSRF_TOKEN_INVALID로 실패</span><span class="pill done">STAR 완료</span><span class="prac">연습 3회</span></li>
+        <li class="case"><span class="star">★</span><span class="no">No.003</span><span class="t">새로고침(F5) 연타 시 로그아웃 (refresh 토큰 교체 경합)</span><span class="pill done">STAR 완료</span><span class="prac">연습 2회</span></li>
+        <li class="case"><span class="star">★</span><span class="no">No.007</span><span class="t">회차 일괄 환불이 화면에는 "실패"로 보임 (프론트 타임아웃)</span><span class="pill wip">작성 중</span><span class="prac">연습 1회</span></li>
+        <li class="case"><span class="star">★</span><span class="no">No.004</span><span class="t">KOPIS API 동기화 중 HTTP 400 "Request Blocked"</span><span class="pill none">미작성</span><span class="prac">6일 전</span></li>
+      </ul>
+    </section>
+  </div>
+
+  <aside class="box card-star">
+    <div class="top">
+      <div><span class="project">ticketOn</span><h3>403 CSRF_TOKEN_INVALID로 변경 요청 실패</h3></div>
+      <span class="pill done">STAR 완료</span>
+    </div>
+    <div class="star-row"><span class="l">S</span><div>팀 프로젝트 ticketOn에서, 관리자로 로그인한 뒤 공연 등록·로그아웃·포스터 업로드 같은 변경 요청이 모두 403으로 거절됐습니다.</div></div>
+    <div class="star-row"><span class="l">T</span><div>로그인은 되는데 <b>변경 요청만</b> 막히는 원인을 찾아야 했습니다.</div></div>
+    <div class="star-row"><span class="l">A</span><div>Cookies 탭에서 응답마다 XSRF-TOKEN 쿠키가 지워지는 걸 확인했고, JWT 필터 때문에 Spring 기본 CSRF 전략이 쿠키를 지운다는 걸 찾았습니다. <code>NullAuthenticatedSessionStrategy</code>로 삭제를 막고 axios가 <code>X-XSRF-TOKEN</code> 헤더를 넣게 했습니다.</div></div>
+    <div class="star-row"><span class="l">R</span><div>변경 요청과 포스터 업로드(ISS-030)가 함께 해결됐고, 프레임워크 기본 동작을 알아야 원인이 보인다는 걸 배웠습니다.</div></div>
+    <div class="blank">✎ 내 역할이 비어 있어요 — "원인 특정은 내가, axios 수정은 팀원이"처럼 적어 주세요</div>
+    <div class="blank">✎ 결과에 숫자가 없어요 — 예: 403 오류 0건, 수정까지 걸린 시간</div>
+    <div class="script"><span>🎙 1분 답변 스크립트</span><span>예상 <b>52초</b> · 연습 3회</span></div>
+    <div>
+      <div style="display:flex;align-items:center;gap:.4rem;margin-bottom:.3rem;font-weight:600;font-size:.85rem">예상 꼬리질문 <span class="ai-tag">디버니가 만든 질문</span></div>
+      <ol class="fq">
+        <li>CSRF 보호를 끄지 않고 이 방법을 고른 이유는?</li>
+        <li>JWT를 쓰는데 CSRF 방어가 왜 필요했나요?</li>
+        <li>같은 문제가 다시 생기지 않게 무엇을 했나요?</li>
+      </ol>
+    </div>
+    <div class="acts">
+      <a class="button primary"><img src="../../app/static/mascot.svg" alt=""> 모의 면접 시작</a>
+      <a class="button">카드 수정</a>
+      <a class="button ghost">원본 기록 No.002</a>
+    </div>
+  </aside>
+</div>
+</body>
+</html>

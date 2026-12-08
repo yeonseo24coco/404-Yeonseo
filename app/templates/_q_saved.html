@@ -1,0 +1,5 @@
+저장됨 · {{ saved_at | kst('%H:%M:%S') }}
+<span class="q-pill {{ q.status }}" id="q-{{ q.id }}-pill" hx-swap-oob="true">{{ STATES[q.status] }}</span>
+<span class="q-preview" id="q-{{ q.id }}-preview" hx-swap-oob="true">{% include "_q_preview.html" %}</span>
+{% with oob=True %}{% include "_q_progress.html" %}{% endwith %}
+<span class="q-score" id="q-{{ q.id }}-score" hx-swap-oob="true">{% include "_q_score.html" %}</span>

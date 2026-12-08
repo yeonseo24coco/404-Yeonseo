@@ -37,11 +37,12 @@ def test_create_view_edit_delete_via_forms(auth_client):
     assert page.status_code == 200
     assert "폼으로 만든 기록" in page.text
     assert "TypeError: x is undefined" in page.text
-    assert "#런타임" in page.text
+    assert '>런타임</a>' in page.text
     assert '<span class="nb">print</span>' in page.text  # 코드 하이라이트
 
     edit = auth_client.get(detail_url + "/edit")
-    assert 'value="js, 런타임"' in edit.text
+    assert 'name="tag_selected" value="런타임" checked' in edit.text
+    assert 'name="tag_selected" value="js" checked' in edit.text
 
     res = auth_client.post(
         detail_url + "/edit",
@@ -55,6 +56,34 @@ def test_create_view_edit_delete_via_forms(auth_client):
     res = auth_client.post(detail_url + "/delete", follow_redirects=False)
     assert res.status_code == 303
     assert auth_client.get(detail_url).status_code == 404
+
+
+def test_tag_dropdown_lists_existing_tags_and_accepts_new(auth_client):
+    auth_client.post("/api/entries", json={"title": "a", "tags": ["docker", "postgres"]})
+    auth_client.post("/api/entries", json={"title": "b", "tags": ["docker"]})
+    page = auth_client.get("/entries/new").text
+    # 많이 쓴 태그가 먼저, 체크 안 된 상태
+    assert page.index('value="docker"') < page.index('value="postgres"')
+    assert 'value="docker" >' in page or 'value="docker">' in page
+
+    res = auth_client.post(
+        "/entries/new",
+        data={
+            "title": "드롭다운 태그",
+            "tag_selected": ["docker", "postgres"],
+            "tag_new": "  New Tag, #윈도우 ",
+        },
+        follow_redirects=False,
+    )
+    assert res.status_code == 303
+    entry_id = res.headers["location"].rsplit("/", 1)[1]
+    assert auth_client.get(f"/api/entries/{entry_id}").json()["tags"] == ["docker", "new tag", "postgres", "윈도우"]
+
+
+def test_form_error_keeps_new_tags_in_dropdown(auth_client):
+    res = auth_client.post("/entries/new", data={"title": " ", "tag_new": "brand-new"})
+    assert res.status_code == 400
+    assert 'name="tag_selected" value="brand-new" checked' in res.text
 
 
 def test_form_requires_title(auth_client):
@@ -76,6 +105,38 @@ def test_list_and_htmx_partial(auth_client):
 
     empty = auth_client.get("/", params={"q": "없는검색어"}, headers={"HX-Request": "true"})
     assert "기록이 없습니다" in empty.text
+
+
+def test_markdown_preview_renders_without_saving(auth_client):
+    res = auth_client.post(
+        "/entries/preview",
+        data={
+            "title": "미리보기 제목",
+            "solution": "**굵게**\n\n```python\nprint('hi')\n```",
+            "error_message": "<b>raw</b> error",
+            "links": "문서 | https://docs.example.com\njavascript:alert(1)",
+        },
+        headers={"HX-Request": "true"},
+    )
+    assert res.status_code == 200
+    html = res.text
+    assert "<html" not in html and "아직 저장 안 됨" in html
+    assert "<strong>굵게</strong>" in html
+    assert '<span class="nb">print</span>' in html
+    assert "&lt;b&gt;raw&lt;/b&gt; error" in html  # 오류 메시지는 글자 그대로
+    assert 'href="https://docs.example.com"' in html
+    assert "javascript:" not in html.split("링크로 읽을 수 없는 줄")[0]
+    assert auth_client.get("/api/entries").json()["total"] == 0
+
+
+def test_markdown_preview_empty_and_requires_login(auth_client, client):
+    assert "아직 내용이 없어요" in auth_client.post("/entries/preview", data={"title": "x"}).text
+    auth_client.cookies.clear()
+    assert auth_client.post("/entries/preview", data={}, follow_redirects=False).status_code == 303
+
+
+def test_form_has_preview_button(auth_client):
+    assert 'hx-post="/entries/preview"' in auth_client.get("/entries/new").text
 
 
 def test_htmx_request_without_login_gets_hx_redirect(client):

@@ -1,8 +1,10 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_JWT_SECRET = "change-me"
+PROJECT_DIR = Path(__file__).resolve().parent.parent
 
 
 class Settings(BaseSettings):
@@ -14,6 +16,19 @@ class Settings(BaseSettings):
     jwt_secret: str = DEFAULT_JWT_SECRET
     jwt_expire_minutes: int = 60 * 24 * 7
     cookie_secure: bool = False
+    # 첨부 이미지 저장 폴더. Docker에서는 /srv/uploads(이 PC의 ./uploads와 연결)
+    upload_dir: Path = PROJECT_DIR / "uploads"
+
+    # ---- 디버니 에이전트 (Claude API) ----
+    anthropic_api_key: str = ""  # console.anthropic.com 에서 발급. 비어 있으면 채팅이 꺼진다
+    agent_model: str = "claude-haiku-5-5"
+    agent_effort: str = "medium"  # low | medium | high (생각을 얼마나 깊게 할지, 비용과 비례)
+    agent_daily_budget_usd: float = 1.0  # 하루(한국 시간) 예상 비용 한도. 넘으면 그날은 채팅 차단
+    agent_max_tool_rounds: int = 8  # 질문 하나에 도구를 부르는 최대 횟수
+    agent_max_tokens: int = 16000
+    # 디버니의 Stack Overflow 검색(Stack Exchange API, 무료). 키 없이 하루 300회, 키가 있으면 1만 회
+    agent_stackoverflow: bool = True
+    stackexchange_key: str = ""  # stackapps.com 에서 무료 발급(선택). 비밀값은 아님
 
 
 @lru_cache

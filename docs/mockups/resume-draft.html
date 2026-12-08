@@ -1,0 +1,214 @@
+﻿<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>404 Yeonseo — 이력서 초안 목업</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="../../app/static/app.css">
+<style>
+  body { width: 1440px; min-height: 1300px; overflow: hidden; }
+  nav .button.on { color: var(--accent); background: var(--accent-soft); }
+  .wrap { padding: 1.2rem 2rem 2rem; }
+  .iv-subnav { margin-bottom: 1rem; }
+  .head { display: flex; align-items: center; gap: 1rem; background: var(--surface); border-radius: 20px; box-shadow: var(--shadow); padding: 1rem 1.3rem; margin-bottom: 1rem; }
+  .head h1 { font: 700 22px/1.3 var(--pixel); margin: 0; }
+  .head .sub { font-size: .82rem; color: var(--muted); margin-top: .2rem; }
+  .vers { display: flex; gap: .35rem; margin-left: auto; align-items: center; }
+  .ver { padding: .38rem .85rem; border-radius: 999px; border: 1.5px solid var(--border-strong); font-size: .8rem; font-weight: 600; background: var(--surface); }
+  .ver.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .stats { display: flex; gap: .5rem; margin-top: .6rem; }
+  .stat { font-size: .76rem; background: var(--surface-2); border-radius: 999px; padding: .2rem .7rem; color: var(--text); }
+  .stat b { color: var(--accent-strong); }
+  .stat.warn b { color: #a2610b; }
+  .cols { display: grid; grid-template-columns: 1fr 430px; gap: 1rem; align-items: start; }
+  .proj { background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); padding: 1rem 1.2rem 1rem; margin-bottom: .9rem; }
+  .proj-top { display: flex; align-items: baseline; gap: .6rem; }
+  .proj h2 { font: 800 1.08rem/1.3 var(--sans); margin: 0; color: var(--text-strong); }
+  .meta { font-size: .8rem; color: var(--muted); }
+  .proj-top .tools { margin-left: auto; display: flex; gap: .3rem; }
+  .mini { font-size: .72rem; padding: .22rem .6rem; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-weight: 600; }
+  .mini.pink { background: var(--accent-soft); border-color: transparent; color: var(--accent-strong); }
+  .line { display: flex; gap: .5rem; align-items: center; margin-top: .45rem; font-size: .82rem; }
+  .line .k { font: 400 11px var(--pixel); color: var(--muted); width: 34px; flex: none; }
+  .tech { display: flex; flex-wrap: wrap; gap: .25rem; }
+  .tech span { font-size: .74rem; padding: .12rem .55rem; border-radius: 8px; background: var(--surface-2); font-weight: 600; }
+  ul.bul { list-style: none; margin: .55rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .3rem; }
+  ul.bul li { display: grid; grid-template-columns: 16px 1fr auto; gap: .5rem; align-items: center; padding: .42rem .6rem; border-radius: 10px; border: 1px solid transparent; font-size: .86rem; color: var(--text-strong); }
+  ul.bul li:hover, ul.bul li.focus { border-color: var(--border-strong); background: var(--surface-2); }
+  ul.bul li.focus { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 4px var(--accent-ring); }
+  ul.bul .grip { color: var(--muted); font-size: .8rem; letter-spacing: -2px; }
+  ul.bul .src { display: flex; gap: .25rem; }
+  .src a, .src span { font: 400 10px var(--pixel); padding: .15rem .45rem; border-radius: 6px; background: var(--accent-soft); color: var(--accent-strong); text-decoration: none; }
+  .src span.own { background: #eef1f6; color: #556; }
+  .src span.done { background: #e3f6ec; color: #1f7a4d; }
+  ul.bul li .t b { color: var(--accent-strong); }
+  ul.bul li.hidden-b { opacity: .45; text-decoration: line-through; }
+  .gap { margin-top: .5rem; font-size: .78rem; background: #fff6e8; color: #8a560e; border-radius: 10px; padding: .4rem .7rem; }
+  .proj-foot { display: flex; gap: .4rem; margin-top: .6rem; }
+  .proj.empty-p { border: 2px dashed var(--border-strong); box-shadow: none; }
+  .side { display: flex; flex-direction: column; gap: .9rem; }
+  .card { background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); padding: 1rem 1.1rem; }
+  .card h3 { font: 700 13px/1.3 var(--pixel); margin: 0 0 .6rem; display: flex; align-items: center; gap: .4rem; }
+  .card h3 img { image-rendering: pixelated; }
+  .diff { display: flex; flex-direction: column; gap: .45rem; font-size: .82rem; }
+  .diff .lab { font: 400 10px var(--pixel); color: var(--muted); }
+  .diff .before { background: #fdf0f0; border-radius: 10px; padding: .5rem .65rem; color: #6b3a3a; text-decoration: line-through; text-decoration-color: rgba(160,60,60,.35); }
+  .diff .after { background: #eaf7ef; border-radius: 10px; padding: .5rem .65rem; color: #1d5a3b; font-weight: 600; }
+  .why { font-size: .74rem; color: var(--muted); }
+  .acts { display: flex; gap: .35rem; margin-top: .2rem; }
+  .acts .button { padding: .3rem .8rem; font-size: .78rem; }
+  .jd textarea { width: 100%; height: 64px; font-size: .76rem; resize: none; }
+  .kw { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .5rem; }
+  .kw span { font-size: .74rem; font-weight: 600; padding: .18rem .6rem; border-radius: 999px; }
+  .kw .ok { background: #e3f6ec; color: #1f7a4d; }
+  .kw .no { background: #f3f3f6; color: #777; border: 1px dashed #bbb; }
+  .a4 { display: flex; gap: .7rem; align-items: center; }
+  .sheet { width: 96px; height: 134px; border: 1px solid var(--border-strong); border-radius: 4px; background: #fff; padding: 7px 6px; display: flex; flex-direction: column; gap: 3px; flex: none; }
+  .sheet i { display: block; height: 3px; background: #d9d9e3; border-radius: 2px; }
+  .sheet i.h { height: 5px; background: var(--accent); width: 55%; margin-top: 3px; }
+  .sheet i.s { width: 70%; } .sheet i.m { width: 85%; }
+  .a4 p { margin: 0; font-size: .78rem; }
+  .note { font-size: .74rem; color: var(--muted); margin-top: .5rem; text-align: center; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#"><span class="code">404</span> Yeonseo</a>
+  <nav>
+    <a class="button ghost" href="#">기록</a>
+    <a class="button ghost on" href="#">면접 노트</a>
+    <a class="button ghost" href="#">내보내기</a>
+    <span class="nav-sep"></span>
+    <button type="button" class="icon-button">◐</button>
+    <a class="button ghost" href="#">로그아웃</a>
+  </nav>
+</header>
+
+<div class="wrap">
+  <nav class="iv-subnav">
+    <a href="#">⭐ 대표 사례 · STAR</a>
+    <a href="#">✎ 질문 답변 노트</a>
+    <a href="#" class="on">📄 이력서 초안</a>
+  </nav>
+
+  <section class="head">
+    <div>
+      <h1>이력서 초안 · 프로젝트 경험</h1>
+      <div class="sub">내 트러블슈팅 기록에서 만든 초안이에요. 불릿마다 근거 기록이 붙고, 쓰는 대로 자동 저장돼요.</div>
+      <div class="stats">
+        <span class="stat">프로젝트 <b>5</b></span>
+        <span class="stat">불릿 <b>11</b> · 근거 기록 있음 <b>9</b></span>
+        <span class="stat warn">빈칸 알림 <b>3</b></span>
+      </div>
+    </div>
+    <div class="vers">
+      <span class="ver on">기본</span>
+      <span class="ver">○○ 백엔드 공고 맞춤</span>
+      <a class="button small" href="#">+ 공고 맞춤 버전</a>
+      <a class="button ghost small" href="#">Markdown</a>
+      <a class="button primary small" href="#">인쇄 / PDF</a>
+    </div>
+  </section>
+
+  <div class="cols">
+    <div>
+      <!-- ticketOn -->
+      <section class="proj">
+        <div class="proj-top">
+          <h2>ticketOn</h2>
+          <span class="meta">공연 티켓 예매 플랫폼 · 2026.10–11 · 5명 팀</span>
+          <div class="tools"><span class="mini pink">🐰 디버니로 다듬기</span><span class="mini">↑↓</span></div>
+        </div>
+        <div class="line"><span class="k">기술</span><div class="tech"><span>Java 17</span><span>Spring Boot</span><span>Spring Security</span><span>JPA</span><span>MariaDB</span><span>React</span></div></div>
+        <div class="line"><span class="k">역할</span><span>관리자·운영·통합 — 관리자 공연·회차 관리, 고객센터, 통합 테스트</span></div>
+        <ul class="bul">
+          <li class="focus"><span class="grip">⋮⋮</span><span class="t">취소한 회차가 노출·선점되던 문제를 조회 조건과 좌석 <b>BLOCKED</b> 처리로 차단</span><span class="src"><a>No.005</a><span class="done">다듬음</span></span></li>
+          <li><span class="grip">⋮⋮</span><span class="t">비로그인으로 실행되던 KOPIS 수집 API를 <b>Admin 전용</b>으로 제한</span><span class="src"><a>No.023</a></span></li>
+          <li><span class="grip">⋮⋮</span><span class="t">회차·좌석이 없는 공연의 예매 진입을 프론트·백엔드 이중 검증으로 막음</span><span class="src"><a>No.038</a></span></li>
+          <li><span class="grip">⋮⋮</span><span class="t">통합 DB 테스트 중 엔티티-스키마 불일치(seatGrade)를 발견해 예매 스케줄러 장애를 사전에 보고</span><span class="src"><a>No.022</a></span></li>
+          <li class="hidden-b"><span class="grip">⋮⋮</span><span class="t">1:1 문의 목록에서 상세 화면 이동 라우팅 수정</span><span class="src"><a>No.034</a><span class="own">숨김</span></span></li>
+        </ul>
+        <div class="gap">✎ 결과 수치가 없어요 — 예: 취소 회차 노출 0건, 검증 테스트 몇 개 통과처럼 숫자를 하나 넣어 보세요.</div>
+      </section>
+
+      <!-- 404 Yeonseo -->
+      <section class="proj">
+        <div class="proj-top">
+          <h2>404 Yeonseo</h2>
+          <span class="meta">트러블슈팅 기록·검색 웹앱 + AI 도우미 · 2026.12 · 개인</span>
+          <div class="tools"><span class="mini pink">🐰 디버니로 다듬기</span><span class="mini">↑↓</span></div>
+        </div>
+        <div class="line"><span class="k">기술</span><div class="tech"><span>Python</span><span>FastAPI</span><span>PostgreSQL</span><span>HTMX</span><span>Docker</span><span>Claude API</span><span>MCP</span></div></div>
+        <ul class="bul">
+          <li><span class="grip">⋮⋮</span><span class="t">pg_trgm·생성 컬럼으로 한글·영어 오류 메시지 <b>부분 검색</b> 구현</span><span class="src"><span class="own">직접 작성</span></span></li>
+          <li><span class="grip">⋮⋮</span><span class="t">Claude 에이전트에 도구 호출·<b>저장 전 확인 게이트</b>·비밀값 마스킹·하루 예산 적용</span><span class="src"><span class="own">직접 작성</span></span></li>
+          <li><span class="grip">⋮⋮</span><span class="t">MCP 서버로 Claude Code에서 내 기록을 검색·저장하도록 연결</span><span class="src"><span class="own">직접 작성</span></span></li>
+        </ul>
+      </section>
+
+      <!-- RAG -->
+      <section class="proj">
+        <div class="proj-top">
+          <h2>RAG 검색 대회</h2>
+          <span class="meta">보험 약관 근거 검색 · 2026.11–12 · 개인</span>
+          <div class="tools"><span class="mini pink">🐰 디버니로 다듬기</span><span class="mini">↑↓</span></div>
+        </div>
+        <div class="line"><span class="k">기술</span><div class="tech"><span>Python</span><span>ChromaDB</span><span>sentence-transformers</span><span>BM25</span><span>PyMuPDF</span></div></div>
+        <ul class="bul">
+          <li><span class="grip">⋮⋮</span><span class="t">PDF 글꼴 오류로 깨진 글자 <b>1,686곳 → 0</b>, 원래 글자로 복원해 검색 정확도 확보</span><span class="src"><a>No.091</a></span></li>
+          <li><span class="grip">⋮⋮</span><span class="t">평가 질문 누수를 발견하고 약관에서 검증셋을 자동 생성하는 방식으로 교체</span><span class="src"><a>No.074</a></span></li>
+          <li><span class="grip">⋮⋮</span><span class="t">채점기를 공식 규칙(bigram 0.7, MRR@5)에 맞춰 다시 만들어 점수 기준을 바로잡음</span><span class="src"><a>No.072</a></span></li>
+        </ul>
+      </section>
+
+      <!-- teamBox (gap) -->
+      <section class="proj empty-p">
+        <div class="proj-top">
+          <h2>teamBox</h2>
+          <span class="meta">배송 관리 플랫폼 · 팀</span>
+        </div>
+        <div class="gap">✎ 팀 프로젝트인데 <b>내 역할</b>이 채워진 기록이 없어 불릿 후보가 없어요 — 기록 8건 중 내가 맡은 것에 역할을 적으면 여기에 나와요.</div>
+      </section>
+    </div>
+
+    <aside class="side">
+      <div class="card">
+        <h3><img src="../../app/static/mascot.svg" width="20" height="20" alt=""> 디버니로 다듬기 · ticketOn</h3>
+        <div class="diff">
+          <span class="lab">자동 초안 (기록 문장)</span>
+          <div class="before">관리자가 취소한 회차가 사용자 공연 상세에 계속 보이고, 좌석 선점(예매)까지 가능함. 사용자 회차 조회에서 취소 회차를 빼고, 회차 취소 시 판매 가능 좌석을 BLOCKED로 바꿈</div>
+          <span class="lab">다듬은 문장</span>
+          <div class="after">취소한 회차가 노출·선점되던 문제를 조회 조건과 좌석 BLOCKED 처리로 차단</div>
+          <div class="why">문제 → 내가 한 것 순서, 61자 → 38자. 기록에 없는 성과는 넣지 않았어요.</div>
+          <div class="acts"><a class="button primary">적용</a><a class="button">다시</a><a class="button ghost">그대로 두기</a></div>
+        </div>
+      </div>
+
+      <div class="card jd">
+        <h3>공고 맞춤 버전 만들기</h3>
+        <textarea placeholder="채용 공고를 붙여 넣으세요">[자격요건] Java·Spring Boot 기반 백엔드 개발 경험, JPA 사용 경험, RDB 설계 이해 [우대] Redis, AWS 배포 경험, 테스트 코드 작성…</textarea>
+        <div class="kw">
+          <span class="ok">Spring Boot · 사례 5</span>
+          <span class="ok">JPA · 사례 3</span>
+          <span class="ok">RDB · 사례 4</span>
+          <span class="ok">테스트 · 사례 2</span>
+          <span class="no">Redis · 기록 없음</span>
+          <span class="no">AWS 배포 · 기록 없음</span>
+        </div>
+        <div class="why" style="margin-top:.45rem">맞는 사례를 앞으로 올린 새 버전을 만들어요. 기본 버전은 그대로 남아요.</div>
+      </div>
+
+      <div class="card">
+        <h3>인쇄 미리보기</h3>
+        <div class="a4">
+          <div class="sheet"><i class="h"></i><i></i><i class="m"></i><i class="s"></i><i class="h"></i><i></i><i class="m"></i><i class="h"></i><i class="m"></i><i class="s"></i><i class="h"></i><i></i><i class="s"></i></div>
+          <p><b>A4 1장</b>에 들어가요.<br>숨긴 불릿·근거 번호·빈칸 알림은 인쇄되지 않아요.</p>
+        </div>
+      </div>
+      <div class="note">개인정보(학력·연락처)는 이 앱에 저장하지 않아요 — 이력서 파일에서 직접 쓰세요.</div>
+    </aside>
+  </div>
+</div>
+</body>
+</html>

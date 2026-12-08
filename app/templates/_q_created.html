@@ -1,0 +1,4 @@
+{% include "_q_card.html" %}
+{% with oob=True %}{% include "_q_progress.html" %}{% endwith %}
+<div id="q-empty" hx-swap-oob="delete"></div>
+<p id="q-add-error" hx-swap-oob="true"></p>

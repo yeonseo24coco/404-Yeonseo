@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}이력서 초안 · 면접 노트 · 404 Yeonseo{% endblock %}
+{% block content %}
+<div class="no-print">{% include "_interview_tabs.html" %}</div>
+<section class="hero iv-hero resume-head no-print">
+  <div class="eyebrow">면접 노트 · 이력서 초안</div>
+  <h1>이력서 <span class="accent">프로젝트 경험</span> 초안</h1>
+  <p class="muted">내 트러블슈팅 기록으로 만든 초안이에요. 불릿마다 근거 기록 번호가 붙고, 고치면 바로 자동 저장돼요.
+    팀 프로젝트는 <b>내 역할</b>이 적힌 기록과 ⭐ 대표 사례만 불릿 후보가 돼요.</p>
+  {% include "_resume_stats.html" %}
+  <div class="iv-hero-actions">
+    <a class="button ghost" href="/interview/resume.md">Markdown 내려받기</a>
+    <button type="button" class="button primary" onclick="window.print()">인쇄 / PDF</button>
+  </div>
+</section>
+<h1 class="print-only resume-print-title">프로젝트 경험</h1>
+<div id="resume-list" class="resume-list">
+  {% include "_resume_list.html" %}
+</div>
+<p class="muted no-print resume-note">학력·연락처 같은 개인정보는 이 앱에 저장하지 않아요 — 이력서 파일에서 직접 쓰세요. 숨긴 불릿·근거 번호·빈칸 알림은 인쇄되지 않아요.</p>
+{% endblock %}

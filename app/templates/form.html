@@ -1,34 +1,37 @@
 {% extends "base.html" %}
 {% block title %}{% if entry_id %}기록 수정{% else %}새 기록{% endif %} · 404 Yeonseo{% endblock %}
+{% block container_class %}narrow-page{% endblock %}
 {% block content %}
-<section class="card">
+<section class="panel">
+  <div class="eyebrow">{% if entry_id %}No.{{ '%03d' % entry_id }} 수정 중{% else %}새 노트{% endif %}</div>
   <h1>{% if entry_id %}기록 수정{% else %}새 기록{% endif %}</h1>
   <p class="muted">제목만 필수입니다. 나머지 칸은 비워 두고 나중에 채워도 됩니다. 긴 칸은 Markdown(```언어 코드 블록 포함)을 지원합니다.</p>
   {% if error %}<p class="error">{{ error }}</p>{% endif %}
-  <form method="post" action="{% if entry_id %}/entries/{{ entry_id }}/edit{% else %}/entries/new{% endif %}" class="stack">
+  {% if form.draft_id %}<p class="muted">🐰 디버니가 만든 초안 #{{ form.draft_id }}을 불러왔어요. 고친 뒤 저장하세요.</p>{% endif %}
+  {% if not entry_id and not form.draft_id %}
+  <div class="md-import">
+    <img class="mascot" src="/static/mascot.svg" alt="" width="32" height="32">
+    <div><strong>정리해 둔 트러블슈팅 .md 파일이 있나요?</strong>
+      <div class="hint">디버니에게 올리면 크리티컬한 항목만 골라 초안 카드로 만들어 줘요. 이미 있는 기록은 건너뛰어요.</div></div>
+    <button type="button" class="button" data-md-import>📄 .md 파일로 등록</button>
+  </div>
+  {% endif %}
+  <form method="post" action="{% if entry_id %}/entries/{{ entry_id }}/edit{% else %}/entries/new{% endif %}" class="stack" enctype="multipart/form-data" data-image-form>
+    {% if form.draft_id %}<input type="hidden" name="draft_id" value="{{ form.draft_id }}">{% endif %}
     <label>제목 *
       <input name="title" value="{{ form.title }}" maxlength="200" required autofocus
              placeholder="예: docker compose up 시 5432 포트 충돌">
     </label>
-    <label>증상
-      <textarea name="symptom" rows="3" placeholder="무엇을 하다가 어떤 문제가 생겼나요?">{{ form.symptom }}</textarea>
+
+    <label>프로젝트 <span class="hint">어느 프로젝트에서 난 오류인가요? 전에 쓴 이름이 자동완성돼요</span>
+      <input name="project" value="{{ form.project }}" maxlength="100" list="project-list" autocomplete="off"
+             placeholder="예: 404-yeonseo">
+      <datalist id="project-list">
+        {% for name in project_choices %}<option value="{{ name }}">{% endfor %}
+      </datalist>
     </label>
-    <label>오류 메시지
-      <textarea name="error_message" rows="5" class="mono" placeholder="터미널·콘솔의 오류 메시지나 스택트레이스를 붙여넣으세요. 비밀번호·토큰은 지우고 넣으세요.">{{ form.error_message }}</textarea>
-    </label>
-    <label>환경
-      <textarea name="environment" rows="2" placeholder="OS, 언어·프레임워크 버전 등">{{ form.environment }}</textarea>
-    </label>
-    <label>원인
-      <textarea name="cause" rows="3">{{ form.cause }}</textarea>
-    </label>
-    <label>해결
-      <textarea name="solution" rows="5" placeholder="해결 방법, 실행한 명령, 참고 링크">{{ form.solution }}</textarea>
-    </label>
-    <label>태그 (쉼표로 구분)
-      <input name="tags" value="{{ form.tags }}" placeholder="docker, postgres, 설정">
-    </label>
-    <div class="filters">
+
+    <div class="row-2">
       <label>상태
         <select name="status">
           {% for value, label in STATUS_LABELS.items() %}
@@ -44,8 +47,111 @@
         </select>
       </label>
     </div>
+
+    <div class="field">
+      <label for="tag-input">태그 <span class="hint">눌러서 고르거나, 새 태그를 입력하고 Enter</span></label>
+      <details class="tag-picker" data-tag-picker>
+        <summary data-tag-summary>
+          {% for t in form.tags_list %}<span class="selected-chip">{{ t }}</span>{% endfor %}
+          {% if not form.tags_list %}<span class="placeholder">태그 선택</span>{% endif %}
+        </summary>
+        <div class="tag-menu">
+          <div class="tag-options" data-tag-options>
+            {% for name, count in tag_choices %}
+            <label class="tag-option">
+              <input type="checkbox" name="tag_selected" value="{{ name }}" {% if name in form.tags_list %}checked{% endif %}>
+              <span>{{ name }}</span>
+              {% if count %}<span class="count">{{ count }}</span>{% endif %}
+            </label>
+            {% endfor %}
+            <div class="tag-empty" data-tag-empty {% if tag_choices %}hidden{% endif %}>아직 태그가 없습니다. 아래에 새 태그를 입력하세요.</div>
+          </div>
+          <div class="tag-add">
+            <input type="text" id="tag-input" name="tag_new" data-tag-input autocomplete="off"
+                   placeholder="태그 검색 또는 새 태그 (예: docker)">
+            <button type="button" class="button" data-tag-add>추가</button>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <label>증상
+      <textarea name="symptom" rows="3" placeholder="무엇을 하다가 어떤 문제가 생겼나요?">{{ form.symptom }}</textarea>
+    </label>
+    <label>오류 메시지
+      <textarea name="error_message" rows="5" class="mono" placeholder="터미널·콘솔의 오류 메시지나 스택트레이스를 붙여넣으세요. 비밀번호·토큰은 지우고 넣으세요.">{{ form.error_message }}</textarea>
+    </label>
+    <label>환경
+      <textarea name="environment" rows="2" placeholder="OS, 언어·프레임워크 버전 등">{{ form.environment }}</textarea>
+    </label>
+    <label>시도한 것 <span class="hint">세운 가설과 확인한 순서, 실패한 시도도 함께</span>
+      <textarea name="attempts" rows="3" placeholder="예: 포트 문제? → netstat 확인, 아님 → 컨테이너 꺼짐? → docker ps, 맞음">{{ form.attempts }}</textarea>
+    </label>
+    <label>원인
+      <textarea name="cause" rows="3">{{ form.cause }}</textarea>
+    </label>
+    <label>해결
+      <textarea name="solution" rows="5" placeholder="해결 방법, 실행한 명령">{{ form.solution }}</textarea>
+    </label>
+
+    <details class="reflect" {% if form.prevention or form.lessons or form.my_role %}open{% endif %}>
+      <summary>회고 <span class="hint">재발 방지 · 배운 점 · 내 역할 (선택)</span></summary>
+      <div class="stack">
+        <label>재발 방지 <span class="hint">다시 안 생기게 바꾼 것: 규칙, 테스트, 설정, 모니터링</span>
+          <textarea name="prevention" rows="2" placeholder="예: 엔티티를 바꿀 때 ALTER SQL을 같이 공유하기로 함">{{ form.prevention }}</textarea>
+        </label>
+        <label>배운 점
+          <textarea name="lessons" rows="2" placeholder="예: 프레임워크 기본 동작을 알아야 원인이 보인다">{{ form.lessons }}</textarea>
+        </label>
+        <label>내 역할 <span class="hint">팀 프로젝트에서 내가 한 부분</span>
+          <textarea name="my_role" rows="2" placeholder="예: 원인 특정과 서버 설정은 내가, axios 수정은 팀원이">{{ form.my_role }}</textarea>
+        </label>
+      </div>
+    </details>
+    <div class="field">
+      <label for="images-input">에러 화면 이미지 <span class="hint">png·jpg·gif·webp, 장당 5MB, 최대 {{ max_images }}장</span></label>
+      {% if attachments %}
+      <ul class="thumbs">
+        {% for a in attachments %}
+        <li>
+          <img src="/attachments/{{ a.id }}" alt="{{ a.original_name }}" loading="lazy">
+          <label class="thumb-remove"><input type="checkbox" name="remove_attachment" value="{{ a.id }}"> 삭제</label>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if form.draft_images %}
+      <p class="hint">🐰 디버니 채팅에 올린 캡처예요. 체크한 것만 첨부돼요(비밀번호 등이 보이면 체크를 빼 주세요).</p>
+      <ul class="thumbs">
+        {% for img in form.draft_images %}
+        <li>
+          <img src="/api/agent/images/{{ img.id }}" alt="디버니 캡처 {{ loop.index }}" loading="lazy">
+          <label class="thumb-remove"><input type="checkbox" name="draft_image" value="{{ img.id }}" {% if img.checked %}checked{% endif %}> 첨부</label>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      <div class="dropzone" data-dropzone>
+        <input type="file" id="images-input" name="images" accept="image/png,image/jpeg,image/gif,image/webp" multiple data-image-input>
+        <img class="mascot" src="/static/mascot.svg" alt="" width="36" height="36">
+        <div>
+          <strong>여기로 끌어다 놓거나, 눌러서 고르거나, Ctrl+V로 붙여넣기</strong>
+          <div class="hint">캡처한 화면을 바로 붙여넣을 수 있어요</div>
+        </div>
+      </div>
+      <ul class="thumbs new" data-image-previews></ul>
+    </div>
+
+    <label>참고 링크 <span class="hint">한 줄에 하나: URL 또는 제목 | URL</span>
+      <textarea name="links" rows="3" class="mono" placeholder="Stack Overflow 답변 | https://stackoverflow.com/a/12345">{{ form.links }}</textarea>
+    </label>
+    <div class="preview-panel" id="md-preview" aria-live="polite"></div>
     <div class="actions">
       <button type="submit" class="button primary">저장</button>
+      <button type="button" class="button"
+              hx-post="/entries/preview" hx-target="#md-preview" hx-swap="innerHTML show:#md-preview:top"
+              hx-include="[name=title],[name=project],[name=symptom],[name=error_message],[name=environment],[name=attempts],[name=cause],[name=solution],[name=prevention],[name=lessons],[name=my_role],[name=links]"
+              hx-encoding="application/x-www-form-urlencoded">미리보기</button>
       <a class="button ghost" href="{% if entry_id %}/entries/{{ entry_id }}{% else %}/{% endif %}">취소</a>
     </div>
   </form>

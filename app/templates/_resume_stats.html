@@ -1,0 +1,5 @@
+<div class="stats" id="resume-stats" {% if oob %}hx-swap-oob="true"{% endif %}>
+  <span class="stat">넣은 프로젝트 <b>{{ stats.projects }}</b></span>
+  <span class="stat">불릿 <b>{{ stats.bullets }}</b> · 근거 기록 있음 <b>{{ stats.grounded }}</b></span>
+  <span class="stat {% if stats.gaps %}warn{% endif %}">빈칸 알림 <b>{{ stats.gaps }}</b></span>
+</div>

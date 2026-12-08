@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import get_db
 from app.models import User
+from app.services.tokens import is_api_token, user_for_token
 
 COOKIE_NAME = "access_token"
 ALGORITHM = "HS256"
@@ -80,6 +81,8 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> User | None
     token = _token_from_request(request)
     if not token:
         return None
+    if is_api_token(token):
+        return user_for_token(db, token)
     username = decode_access_token(token)
     if username is None:
         return None

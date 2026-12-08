@@ -1,0 +1,76 @@
+{# 이력서 프로젝트 블록 하나(b: Block). 칸·불릿은 입력을 멈추면 자동 저장, 구조가 바뀌면 이 블록만 다시 그림 #}
+{% set p = b.p %}
+{% if p.included %}
+<section class="rp" id="rp-{{ p.id }}">
+  <div class="rp-top">
+    <h2>{{ p.project }}</h2>
+    <span class="rp-saved" id="rp-{{ p.id }}-saved"></span>
+    <div class="rp-tools no-print">
+      <button type="button" class="mini" title="위로" hx-post="/interview/resume/projects/{{ p.id }}/move" hx-vals='{"direction": -1}' hx-target="#resume-list">↑</button>
+      <button type="button" class="mini" title="아래로" hx-post="/interview/resume/projects/{{ p.id }}/move" hx-vals='{"direction": 1}' hx-target="#resume-list">↓</button>
+      <button type="button" class="mini" hx-post="/interview/resume/projects/{{ p.id }}/include" hx-target="#resume-list">이력서에서 빼기</button>
+    </div>
+  </div>
+  <div class="rp-fields">
+    {% for name, label, ph, cls in [
+      ('intro', '소개', '한 줄 소개 — 예: 공연 티켓 예매 플랫폼', 'wide'),
+      ('period', '기간', '2026.10–11', ''),
+      ('team', '인원', '5명 팀 / 개인', ''),
+      ('tech', '기술', 'Java 17, Spring Boot, JPA …', 'wide'),
+      ('role', '역할', '팀에서 내가 맡은 영역 — 예: 관리자·운영·통합', 'wide')] %}
+    <label class="rp-field {{ cls }}"><span>{{ label }}</span>
+      <input name="value" value="{{ p[name] }}" placeholder="{{ ph }}" maxlength="300"
+             hx-post="/interview/resume/projects/{{ p.id }}/field" hx-vals='{"name": "{{ name }}"}'
+             hx-trigger="input changed delay:700ms, blur changed" hx-target="#rp-{{ p.id }}-saved" hx-sync="this:replace">
+    </label>
+    {% endfor %}
+  </div>
+
+  <ul class="rb-list">
+    {% for it in p.items %}
+    <li class="rb {% if it.hidden %}hidden-b{% endif %}">
+      <span class="dot">•</span>
+      <textarea name="text" rows="1" maxlength="300" data-autogrow
+                hx-post="/interview/resume/items/{{ it.id }}/text"
+                hx-trigger="input changed delay:700ms, blur changed" hx-target="#rp-{{ p.id }}-saved" hx-sync="this:replace">{{ it.text }}</textarea>
+      <span class="src no-print">
+        {% if it.entry_id %}<a href="/entries/{{ it.entry_id }}" target="_blank" title="{{ entries.get(it.entry_id, '') }}">No.{{ '%03d' % it.entry_id }}</a>
+        {% else %}<span class="own">직접 작성</span>{% endif %}
+        {% if it.hidden %}<span class="own">숨김</span>{% endif %}
+      </span>
+      <span class="rb-tools no-print">
+        <button type="button" title="위로" hx-post="/interview/resume/items/{{ it.id }}/move" hx-vals='{"direction": -1}' hx-target="#rp-{{ p.id }}" hx-swap="outerHTML">↑</button>
+        <button type="button" title="아래로" hx-post="/interview/resume/items/{{ it.id }}/move" hx-vals='{"direction": 1}' hx-target="#rp-{{ p.id }}" hx-swap="outerHTML">↓</button>
+        <button type="button" title="{% if it.hidden %}다시 보이기{% else %}숨기기(인쇄에서 빠짐){% endif %}" hx-post="/interview/resume/items/{{ it.id }}/hide" hx-target="#rp-{{ p.id }}" hx-swap="outerHTML">{% if it.hidden %}보이기{% else %}숨김{% endif %}</button>
+        <button type="button" title="삭제" hx-delete="/interview/resume/items/{{ it.id }}" hx-confirm="이 불릿을 지울까요?" hx-target="#rp-{{ p.id }}" hx-swap="outerHTML">✕</button>
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+
+  <div class="rp-add no-print">
+    <form hx-post="/interview/resume/projects/{{ p.id }}/items" hx-target="#rp-{{ p.id }}" hx-swap="outerHTML">
+      <input name="text" maxlength="300" placeholder="불릿 직접 추가 — 문제 → 내가 한 것 → 결과(숫자)">
+      <button type="submit" class="button small">추가</button>
+    </form>
+    {% if b.unused %}
+    <div class="rp-cands">
+      <span class="hint">아직 안 넣은 근거 기록</span>
+      {% for e in b.unused %}
+      <button type="button" class="cand" hx-post="/interview/resume/projects/{{ p.id }}/items" hx-vals='{"entry_id": {{ e.id }}}' hx-target="#rp-{{ p.id }}" hx-swap="outerHTML">+ No.{{ '%03d' % e.id }} {{ e.title | truncate(34) }}</button>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% if notice %}<p class="rp-notice no-print">{{ notice }}</p>{% endif %}
+  <div class="rp-gaps no-print" id="rp-{{ p.id }}-gaps">{% include "_resume_gaps.html" %}</div>
+</section>
+{% else %}
+<section class="rp off" id="rp-{{ p.id }}">
+  <div class="rp-top">
+    <h2>{{ p.project }}</h2>
+    <span class="meta">불릿 {{ b.visible | length }}개 · 근거 후보 {{ (b.unused | length) + (p.items | selectattr('entry_id') | list | length) }}개</span>
+    <div class="rp-tools"><button type="button" class="mini pink" hx-post="/interview/resume/projects/{{ p.id }}/include" hx-target="#resume-list">이력서에 넣기</button></div>
+  </div>
+</section>
+{% endif %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}면접 노트 한 장 요약 · 404 Yeonseo{% endblock %}
+{% block container_class %}narrow-page{% endblock %}
+{% block chat %}{% endblock %}
+{% block content %}
+<article class="panel detail iv-summary">
+  <div class="actions no-print" style="margin-top:0">
+    <button type="button" class="button primary" onclick="window.print()">인쇄 / PDF로 저장</button>
+    <a class="button" href="/interview/summary.md">Markdown 내려받기</a>
+    <a class="button ghost" href="/interview">면접 노트로</a>
+  </div>
+  <div class="md">{{ html }}</div>
+</article>
+{% endblock %}

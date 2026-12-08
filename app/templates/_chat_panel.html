@@ -1,0 +1,51 @@
+{# 디버니 채팅 패널(로그인한 화면 전체 공통). 동작은 static/agent.js #}
+<button type="button" class="chat-fab" data-chat-open title="디버니에게 묻기">
+  <img src="{{ url_for('static', path='mascot.svg') }}" alt="" width="28" height="28">
+  <span>디버니에게 묻기</span>
+</button>
+
+<aside class="chat-panel" data-chat-panel hidden aria-label="디버니 채팅">
+  <div class="chat-head">
+    <div class="bot-avatar"><img src="{{ url_for('static', path='mascot.svg') }}" alt="디버니"></div>
+    <div class="chat-title">
+      <div class="name">디버니 <span class="role">해결 도우미</span></div>
+      <div class="sub" data-chat-status>연결 확인 중…</div>
+    </div>
+    <div class="chat-tools">
+      <button type="button" class="button small end-interview" data-interview-end hidden title="면접을 끝내고 해결 도우미로 돌아가기">면접 끝내기</button>
+      <button type="button" class="icon-button" data-chat-new title="새 대화">⟲</button>
+      <button type="button" class="icon-button" data-chat-close title="닫기">✕</button>
+    </div>
+  </div>
+
+  <div class="chat-quick" data-chat-quick>
+    <button type="button" data-prompt="이 오류 해결 방법 찾아줘:&#10;">해결 제안</button>
+    <button type="button" data-prompt="방금 해결한 내용으로 기록 초안 만들어줘.&#10;">기록 초안</button>
+    <button type="button" data-prompt="이 캡처로 기록 초안 만들어줘.&#10;" data-pick-image>캡처로 초안</button>
+    <button type="button" data-prompt="이 트러블슈팅 문서에서 크리티컬한 것만 기록 초안으로 만들어줘." data-pick-doc title=".md 파일을 올리면 디버니가 읽고 초안을 만들어요">.md로 등록</button>
+    <button type="button" data-prompt="이 기록이랑 비슷한 기록 있어?">비슷한 기록</button>
+    <button type="button" data-interview-start title="⭐ 대표 사례로 디버니와 모의 면접">면접 연습</button>
+  </div>
+
+  <div class="chat-messages" data-chat-messages>
+    <div class="msg bot welcome">
+      안녕하세요, 디버니예요 🐰<br>
+      오류 메시지를 붙여넣으면 <b>내 기록에서 해결법</b>을 찾아 드리고,
+      해결한 내용을 말해 주시면 <b>기록 초안</b>을 만들어 드려요.
+    </div>
+  </div>
+
+  <form class="chat-composer" data-chat-form>
+    <ul class="chat-attach" data-chat-attach hidden></ul>
+    <div class="box">
+      <label class="attach-btn" title="에러 캡처(최대 3장)나 트러블슈팅 .md 문서 올리기 · 캡처는 Ctrl+V로 붙여넣어도 돼요">
+        <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,.md,.markdown,.txt" multiple data-chat-file hidden>
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.1l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l8-8"/></svg><span class="sr-only">캡처 올리기</span>
+      </label>
+      <textarea name="message" rows="2" maxlength="20000" data-chat-input
+                placeholder="오류 메시지나 캡처(Ctrl+V)를 붙여넣거나 질문하세요… (Enter 보내기 · Shift+Enter 줄바꿈)"></textarea>
+      <button type="submit" class="send" title="보내기" data-chat-send>↑</button>
+    </div>
+    <div class="note">저장은 내가 [저장]을 눌러야만 돼요 · 글 속 비밀번호·토큰은 자동으로 가려요 · 캡처는 비밀값이 안 보이게 올려 주세요</div>
+  </form>
+</aside>

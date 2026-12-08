@@ -1,22 +1,54 @@
-<p class="muted">{{ result.total }}건</p>
+{% set filtered = params.q or params.tags or params.project or params.status or params.date_from or params.date_to %}
+{% if is_htmx and mode == "home" %}{% with oob=True %}{% include "_peek.html" %}{% endwith %}{% endif %}
+<div class="section-head">
+  <h2>{% if params.q %}검색 결과{% elif filtered %}필터 결과{% elif mode == "home" %}최근 기록{% else %}전체 기록{% endif %}</h2>
+  <span class="count">{{ result.total }}건</span>
+  <div class="head-actions">
+    {% if mode == "home" and result.total > result.hits | length %}
+    <a class="see-all" href="{{ all_url }}">{% if filtered %}결과 {{ result.total }}건 모두 보기{% else %}전체 기록 보기{% endif %} →</a>
+    {% endif %}
+    <a class="button primary small" href="/entries/new">+ 새 기록</a>
+  </div>
+</div>
 {% if not result.hits %}
-  <p class="empty">
-    {% if params.q %}"{{ params.q }}"에 해당하는 기록이 없습니다.{% else %}아직 기록이 없습니다.{% endif %}
-    <a href="/entries/new">새 기록 쓰기</a>
-  </p>
+  <div class="empty">
+    <img class="mascot mascot-empty" src="/static/mascot.svg" alt="디버니"><br>
+    {% if params.q %}"{{ params.q }}"에 해당하는 기록이 없습니다.{% elif filtered %}조건에 맞는 기록이 없습니다.{% else %}아직 기록이 없습니다.{% endif %}
+    <div class="actions" style="justify-content:center;margin-top:1rem"><a class="button primary" href="/entries/new{% if params.q %}?title={{ params.q | urlencode }}{% endif %}">{% if params.q %}“{{ params.q | truncate(30) }}” 새 기록으로 남기기{% else %}+ 새 기록 쓰기{% endif %}</a></div>
+  </div>
 {% endif %}
-<ul class="results">
+<ul class="grid">
   {% for hit in result.hits %}
   <li class="card">
-    <div class="row">
-      <a class="title" href="/entries/{{ hit.entry.id }}">{{ hit.title_html }}</a>
-      <span class="badge {{ hit.entry.status }}">{{ STATUS_LABELS[hit.entry.status] }}</span>
+    <div class="card-top">
+      <span class="status {{ hit.entry.status }}">{{ STATUS_LABELS[hit.entry.status] }}</span>
+      <span class="num">No.{{ '%03d' % hit.entry.id }}</span>
     </div>
+    {% if hit.entry.project %}<a class="project" href="/entries?project={{ hit.entry.project | urlencode }}">{{ hit.entry.project }}</a>{% endif %}
+    <a class="title" href="/entries/{{ hit.entry.id }}">{{ hit.title_html }}</a>
     {% if hit.snippet_html %}<p class="snippet">{{ hit.snippet_html }}</p>{% endif %}
-    <div class="meta">
-      {% for t in hit.entry.tag_names %}<a class="tag" href="/?tag={{ t | urlencode }}">#{{ t }}</a>{% endfor %}
-      <span class="muted">수정 {{ hit.entry.updated_at | kst('%Y-%m-%d') }}</span>
+    <div class="card-bottom">
+      <div class="chips">
+        {% for t in hit.entry.tag_names %}<a class="chip" href="/entries?tag={{ t | urlencode }}">{{ t }}</a>{% endfor %}
+      </div>
+      <span class="date">{{ hit.entry.updated_at | kst('%Y.%m.%d') }}</span>
     </div>
   </li>
   {% endfor %}
 </ul>
+
+{% if mode == "home" and result.total > result.hits | length %}
+<div class="more-row"><a class="button" href="{{ all_url }}">{% if filtered %}결과 {{ result.total }}건 모두 보기{% else %}전체 기록 {{ result.total }}건 보기{% endif %} →</a></div>
+{% endif %}
+
+{% if mode == "all" and pages > 1 %}
+<nav class="pagination" aria-label="페이지">
+  {% if page > 1 %}<a class="button ghost" href="{{ page_url(page - 1) }}">← 이전</a>{% else %}<span class="button ghost disabled">← 이전</span>{% endif %}
+  {% for n in range(1, pages + 1) %}
+    {% if n == page %}<span class="page current" aria-current="page">{{ n }}</span>
+    {% elif n == 1 or n == pages or (n - page) | abs <= 2 %}<a class="page" href="{{ page_url(n) }}">{{ n }}</a>
+    {% elif (n - page) | abs == 3 %}<span class="page gap">…</span>{% endif %}
+  {% endfor %}
+  {% if page < pages %}<a class="button ghost" href="{{ page_url(page + 1) }}">다음 →</a>{% else %}<span class="button ghost disabled">다음 →</span>{% endif %}
+</nav>
+{% endif %}

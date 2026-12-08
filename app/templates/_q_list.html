@@ -1,0 +1,8 @@
+{% if rows %}
+  {% for q in rows %}{% set open_card = false %}{% include "_q_card.html" %}{% endfor %}
+{% else %}
+  <div class="empty" id="q-empty">
+    <img class="mascot mascot-empty" src="/static/mascot.svg" alt="디버니"><br>
+    {% if q or cat or state %}조건에 맞는 질문이 없어요.{% else %}아직 질문이 없어요. 위에서 질문을 추가해 보세요.{% endif %}
+  </div>
+{% endif %}

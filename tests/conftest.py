@@ -15,6 +15,10 @@ TEST_DATABASE_URL = _TestSettings().test_database_url
 # app 모듈을 import하기 전에 DB 주소를 테스트 DB로 바꿔야 한다.
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ["JWT_SECRET"] = "test-secret-key-that-is-long-enough-for-hs256"
+# 테스트 이미지는 임시 폴더에 저장한다(실제 uploads 폴더는 건드리지 않음)
+import tempfile  # noqa: E402
+
+os.environ["UPLOAD_DIR"] = tempfile.mkdtemp(prefix="yeonseo-test-uploads-")
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402
@@ -52,7 +56,7 @@ def _migrated_db():
 def _clean_tables():
     yield
     with SessionLocal() as db:
-        db.execute(text("TRUNCATE entry_tag, entry, tag, app_user RESTART IDENTITY CASCADE"))
+        db.execute(text("TRUNCATE resume_item, resume_project, resume_version, interview_question, interview_practice, interview_card, agent_image, agent_draft, agent_usage, agent_message, agent_conversation, attachment, api_token, reference_link, entry_tag, entry, tag, app_user RESTART IDENTITY CASCADE"))
         db.commit()
 
 

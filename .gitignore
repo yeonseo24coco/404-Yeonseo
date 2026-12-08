@@ -5,3 +5,5 @@ __pycache__/
 build/
 .pytest_cache/
 .env
+backups/
+uploads/
