@@ -123,6 +123,8 @@ class Entry(Base):
     prevention: Mapped[str] = mapped_column(Text, default="", server_default="")
     lessons: Mapped[str] = mapped_column(Text, default="", server_default="")
     my_role: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # 면접 노트 대표 사례(⭐)
+    starred: Mapped[bool] = mapped_column(default=False, server_default="false")
     status: Mapped[str] = mapped_column(String(20), default="unresolved", server_default="unresolved")
     visibility: Mapped[str] = mapped_column(String(20), default="private", server_default="private")
     created_at: Mapped[datetime] = mapped_column(
@@ -151,6 +153,22 @@ class Entry(Base):
     @property
     def tag_names(self) -> list[str]:
         return [t.name for t in self.tags]
+
+
+class InterviewCard(Base):
+    """면접 노트 STAR 카드. 빈 칸은 기록 내용으로 만든 자동 초안을 보여 준다(app/services/interview.py)."""
+
+    __tablename__ = "interview_card"
+
+    entry_id: Mapped[int] = mapped_column(ForeignKey("entry.id", ondelete="CASCADE"), primary_key=True)
+    situation: Mapped[str] = mapped_column(Text, default="", server_default="")
+    task: Mapped[str] = mapped_column(Text, default="", server_default="")
+    action: Mapped[str] = mapped_column(Text, default="", server_default="")
+    result: Mapped[str] = mapped_column(Text, default="", server_default="")
+    impact: Mapped[str] = mapped_column(Text, default="", server_default="")  # 결과를 숫자로(예: 403 오류 0건)
+    practice_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    last_practiced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class Attachment(Base):

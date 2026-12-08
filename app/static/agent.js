@@ -9,6 +9,11 @@
   var sendBtn = panel.querySelector("[data-chat-send]");
   var statusEl = panel.querySelector("[data-chat-status]");
   var welcome = messages.querySelector(".welcome");
+  var fileInput = panel.querySelector("[data-chat-file]");
+  var attachList = panel.querySelector("[data-chat-attach]");
+  var IMG_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+  var IMG_MAX = 3750000, IMG_COUNT = 3;
+  var pending = []; // 보낼 캡처: {file, url}
 
   var conversationId = null;
   var busy = false;
@@ -49,8 +54,59 @@
       input.value = b.getAttribute("data-prompt") + input.value;
       input.focus();
       input.setSelectionRange(input.value.length, input.value.length);
+      if (b.hasAttribute("data-pick-image") && !pending.length) fileInput.click();
     });
   });
+
+  // ---- 캡처 첨부: 📎 고르기, Ctrl+V, 끌어다 놓기 ----
+  function renderAttach() {
+    attachList.textContent = "";
+    attachList.hidden = !pending.length;
+    pending.forEach(function (p, i) {
+      var li = el("li");
+      var img = el("img"); img.src = p.url; img.alt = p.file.name || "캡처";
+      var x = el("button", "remove", "✕"); x.type = "button"; x.title = "빼기";
+      x.addEventListener("click", function () { URL.revokeObjectURL(p.url); pending.splice(i, 1); renderAttach(); });
+      li.appendChild(img); li.appendChild(x);
+      attachList.appendChild(li);
+    });
+  }
+  function addImages(files) {
+    Array.prototype.forEach.call(files, function (f) {
+      if (IMG_TYPES.indexOf(f.type) < 0) { addStep((f.name || "파일") + ": png·jpg·gif·webp만 올릴 수 있어요.", "error"); return; }
+      if (f.size > IMG_MAX) { addStep((f.name || "캡처") + ": 3.7MB까지 올릴 수 있어요.", "error"); return; }
+      if (pending.length >= IMG_COUNT) { addStep("캡처는 한 번에 " + IMG_COUNT + "장까지예요.", "error"); return; }
+      pending.push({ file: f, url: URL.createObjectURL(f) });
+    });
+    renderAttach();
+    scrollDown();
+  }
+  fileInput.addEventListener("change", function () { addImages(fileInput.files); fileInput.value = ""; input.focus(); });
+  input.addEventListener("paste", function (e) {
+    var files = [];
+    Array.prototype.forEach.call((e.clipboardData && e.clipboardData.items) || [], function (it) {
+      if (it.kind === "file") { var f = it.getAsFile(); if (f) files.push(f); }
+    });
+    if (files.length) { e.preventDefault(); addImages(files); }
+  });
+  panel.addEventListener("dragover", function (e) { e.preventDefault(); panel.classList.add("dragging"); });
+  panel.addEventListener("dragleave", function (e) { if (!panel.contains(e.relatedTarget)) panel.classList.remove("dragging"); });
+  panel.addEventListener("drop", function (e) {
+    e.preventDefault(); panel.classList.remove("dragging");
+    if (e.dataTransfer && e.dataTransfer.files.length) addImages(e.dataTransfer.files);
+  });
+  function uploadPending(list) {
+    if (!list.length) return Promise.resolve([]);
+    var fd = new FormData();
+    list.forEach(function (p) { fd.append("files", p.file, p.file.name || "capture.png"); });
+    return fetch("/api/agent/images", { method: "POST", credentials: "same-origin", body: fd })
+      .then(function (r) {
+        return r.json().then(function (j) {
+          if (!r.ok) throw new Error(j.detail || "캡처를 올리지 못했어요.");
+          return j.map(function (x) { return x.id; });
+        });
+      });
+  }
 
   // ---- 상태(키 설정 여부, 오늘 비용) ----
   function refreshStatus() {
@@ -79,7 +135,7 @@
         if (!data || !data.conversation) return;
         conversationId = data.conversation.id;
         data.items.forEach(function (item) {
-          if (item.role === "user") addUser(item.text);
+          if (item.role === "user") addUser(item.text, (item.image_ids || []).map(function (id) { return "/api/agent/images/" + id; }));
           else { var b = el("div", "msg bot"); b.innerHTML = item.html; messages.appendChild(b); }
         });
         data.drafts.forEach(addDraftCard);
@@ -87,9 +143,20 @@
       });
   }
 
-  function addUser(text) {
+  function thumbs(urls, cls) {
+    var ul = el("ul", cls);
+    urls.forEach(function (u) {
+      var li = el("li"), a = el("a"), img = el("img");
+      a.href = u; a.target = "_blank"; a.rel = "noopener";
+      img.src = u; img.alt = "캡처"; img.loading = "lazy";
+      a.appendChild(img); li.appendChild(a); ul.appendChild(li);
+    });
+    return ul;
+  }
+  function addUser(text, imageUrls) {
     var m = el("div", "msg user");
-    m.textContent = text;
+    if (imageUrls && imageUrls.length) m.appendChild(thumbs(imageUrls, "msg-images"));
+    if (text) m.appendChild(document.createTextNode(text));
     messages.appendChild(m);
   }
   function addStep(text, cls) {
@@ -115,6 +182,16 @@
       row.appendChild(el("span", null, d[f[0]].length > 160 ? d[f[0]].slice(0, 160) + "…" : d[f[0]]));
       card.appendChild(row);
     });
+    var ids = d.image_ids || [];
+    if (ids.length) {
+      card.appendChild(thumbs(ids.map(function (id) { return "/api/agent/images/" + id; }), "draft-images"));
+      var lab = el("label", "draft-attach");
+      var cb = el("input"); cb.type = "checkbox"; cb.checked = !!d.attach_images;
+      cb.addEventListener("change", function () { d.attach_images = cb.checked; });
+      lab.appendChild(cb);
+      lab.appendChild(document.createTextNode(" 캡처 " + ids.length + "장도 기록에 첨부"));
+      if (d.state === "pending") card.appendChild(lab);
+    }
     var actions = el("div", "draft-actions");
     card.appendChild(actions);
     renderDraftActions(card, actions, d);
@@ -138,11 +215,14 @@
     save.type = "button";
     save.addEventListener("click", function () {
       save.disabled = true;
-      fetch("/api/agent/drafts/" + d.id + "/save", { method: "POST", credentials: "same-origin" })
+      var q = (d.image_ids || []).length ? "?attach_images=" + (d.attach_images ? "true" : "false") : "";
+      fetch("/api/agent/drafts/" + d.id + "/save" + q, { method: "POST", credentials: "same-origin" })
         .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
         .then(function (res) {
           if (!res.ok) { save.disabled = false; alert(res.j.detail || "저장하지 못했어요."); return; }
           d.state = "saved"; d.entry_id = res.j.entry_id;
+          var att = card.querySelector(".draft-attach");
+          if (att) att.remove();
           renderDraftActions(card, actions, d);
         });
     });
@@ -161,11 +241,14 @@
 
   // ---- 보내기: SSE 스트림 읽기 ----
   function send(text) {
-    if (busy || !text.trim()) return;
+    if (busy || (!text.trim() && !pending.length)) return;
     busy = true;
     sendBtn.disabled = true;
     if (welcome.parentNode) welcome.remove();
-    addUser(text);
+    var sending = pending;
+    pending = [];
+    renderAttach();
+    addUser(text, sending.map(function (p) { return p.url; }));
     var bubble = el("div", "msg bot streaming");
     var typing = el("span", "typing", "디버니가 생각 중…");
     bubble.appendChild(typing);
@@ -185,12 +268,16 @@
     var payload = { message: text, conversation_id: conversationId };
     var entryId = document.body.getAttribute("data-entry-id");
     if (entryId) payload.page_entry_id = parseInt(entryId, 10);
+    if (sending.length) typing.textContent = "캡처 올리는 중…";
 
-    fetch("/api/agent/chat", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+    uploadPending(sending).then(function (ids) {
+      if (ids.length) { payload.image_ids = ids; typing.textContent = "디버니가 캡처 읽는 중…"; }
+      return fetch("/api/agent/chat", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
     }).then(function (res) {
       if (res.status === 401) { location.href = "/login"; return; }
       if (!res.ok) {

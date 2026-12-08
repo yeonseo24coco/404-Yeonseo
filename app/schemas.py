@@ -87,6 +87,7 @@ class EntryOut(BaseModel):
     prevention: str = ""
     lessons: str = ""
     my_role: str = ""
+    starred: bool = False
     status: Status
     visibility: Visibility
     tags: list[str]

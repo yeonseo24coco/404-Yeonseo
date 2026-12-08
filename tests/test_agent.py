@@ -367,7 +367,7 @@ def test_latest_conversation_display(auth_client, fake):
     fake(reply(text("찾아볼게요"), tool("t", "list_tags_projects", {})), reply(text("**끝**")))
     chat(auth_client, "질문", page_entry_id=3)
     data = auth_client.get("/api/agent/conversations/latest").json()
-    assert data["items"][0] == {"role": "user", "text": "질문"}  # 화면용 문맥 줄은 숨김
+    assert data["items"][0] == {"role": "user", "text": "질문", "image_ids": []}  # 화면용 문맥 줄은 숨김
     assert data["items"][1]["role"] == "assistant" and "<strong>끝</strong>" in data["items"][1]["html"]
     assert len(data["items"]) == 2  # 도구 결과는 보이지 않음
 

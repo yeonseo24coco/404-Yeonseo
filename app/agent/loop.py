@@ -11,8 +11,9 @@ from datetime import UTC, datetime
 import anthropic
 from sqlalchemy.orm import Session
 
+from app.agent.images import expand_content, placeholder
 from app.agent.masking import mask_secrets
-from app.agent.models import AgentConversation, AgentMessage
+from app.agent.models import AgentConversation, AgentImage, AgentMessage
 from app.agent.prompts import SYSTEM_PROMPT
 from app.agent.tools import TOOLS, run_tool
 from app.agent.usage import TokenUsage, record_usage, spent_today
@@ -22,8 +23,8 @@ from app.markdown_render import render_markdown
 MAX_JSON_RETRIES = 2
 
 
-def _api_messages(conv: AgentConversation) -> list[dict]:
-    return [{"role": m.role, "content": m.content} for m in conv.messages]
+def _api_messages(db: Session, conv: AgentConversation) -> list[dict]:
+    return [{"role": m.role, "content": expand_content(db, m.content)} for m in conv.messages]
 
 
 def _append(db: Session, conv: AgentConversation, role: str, content) -> None:
@@ -65,6 +66,7 @@ def run_turn(
     conv: AgentConversation,
     user_text: str,
     page_entry_id: int | None = None,
+    images: list[AgentImage] | None = None,
 ) -> Iterator[dict]:
     if (err := _budget_error(db, settings)) is not None:
         yield err
@@ -73,12 +75,15 @@ def run_turn(
     masked = mask_secrets(user_text.strip())
     if masked.count:
         yield {"type": "masked", "summary": masked.summary()}
-    text = masked.text
+    text = masked.text or "(캡처만 보냈어요)"
+    if images:
+        text += f"\n\n(캡처 {len(images)}장을 함께 보냈습니다)"
     if page_entry_id:
         text += f"\n\n(사용자가 지금 보고 있는 기록: {page_entry_id}번)"
     if not conv.title:
-        conv.title = masked.text.strip().splitlines()[0][:60] if masked.text.strip() else "새 대화"
-    _append(db, conv, "user", [{"type": "text", "text": text}])
+        conv.title = masked.text.strip().splitlines()[0][:60] if masked.text.strip() else "캡처로 시작한 대화"
+    # 이미지를 글보다 앞에 둔다(Claude 권장 순서). DB에는 자리표시만 저장된다.
+    _append(db, conv, "user", [placeholder(img) for img in images or []] + [{"type": "text", "text": text}])
 
     turn_texts: list[str] = []
     for round_no in range(settings.agent_max_tool_rounds + 1):
@@ -90,7 +95,7 @@ def run_turn(
             max_tokens=settings.agent_max_tokens,
             system=SYSTEM_PROMPT,
             tools=TOOLS,
-            messages=_api_messages(conv),
+            messages=_api_messages(db, conv),
             cache_control={"type": "ephemeral"},  # 시스템·도구·지난 대화를 캐시해 반복 비용을 줄인다
             output_config={"effort": settings.agent_effort},
         )

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from app.db import get_db
+from app.agent.images import attach_to_entry
 from app.agent.models import AgentConversation, AgentDraft
 from app.models import STATUSES, Attachment
 from app.services.attachments import (
@@ -200,7 +201,11 @@ def _pending_draft(db: Session, draft_id, user) -> AgentDraft | None:
 
 @router.get("/entries/new", response_class=HTMLResponse)
 def new_entry_page(
-    request: Request, draft: int | None = None, db: Session = Depends(get_db), user=Depends(require_page_user)
+    request: Request,
+    draft: int | None = None,
+    title: str = "",
+    db: Session = Depends(get_db),
+    user=Depends(require_page_user),
 ):
     form = {f: "" for f in ENTRY_FIELDS} | {
         "status": "unresolved",
@@ -208,7 +213,9 @@ def new_entry_page(
         "tags_list": [],
         "links": "",
         "draft_id": "",
+        "draft_images": [],
     }
+    form["title"] = title.strip()[:200]  # 검색 결과가 없을 때 '새 기록으로 남기기'에서 검색어를 제목으로
     if (d := _pending_draft(db, draft, user)) is not None:
         # 디버니 초안을 고친 뒤 저장하기: 초안 내용을 폼에 채운다
         p = d.payload
@@ -218,8 +225,17 @@ def new_entry_page(
             tags_list=p.get("tags", []),
             links="\n".join(f"{l.get('title')} | {l['url']}" if l.get("title") else l["url"] for l in p.get("links", [])),
             draft_id=str(d.id),
+            draft_images=_draft_images(d, None),
         )
     return templates.TemplateResponse(request, "form.html", _form_context(db, form))
+
+
+def _draft_images(d: AgentDraft, chosen: list[str] | None) -> list[dict]:
+    """초안에 딸린 디버니 캡처와 체크 상태(처음엔 초안 기본값, 다시 그릴 땐 사용자가 고른 대로)."""
+    return [
+        {"id": i, "checked": d.attach_images if chosen is None else str(i) in chosen}
+        for i in d.image_ids or []
+    ]
 
 
 async def _read_images(request: Request, existing: int) -> tuple[list[UploadData], list[int], str | None]:
@@ -244,7 +260,11 @@ async def _read_images(request: Request, existing: int) -> tuple[list[UploadData
 @router.post("/entries/new", response_class=HTMLResponse)
 async def new_entry_submit(request: Request, db: Session = Depends(get_db), user=Depends(require_page_user)):
     form, data, error = await _read_form(request)
-    form["draft_id"] = str((await request.form()).get("draft_id", ""))
+    raw = await request.form()
+    form["draft_id"] = str(raw.get("draft_id", ""))
+    chosen = [str(x) for x in raw.getlist("draft_image")]
+    d = _pending_draft(db, form["draft_id"], user)
+    form["draft_images"] = _draft_images(d, chosen) if d is not None else []
     uploads, _, image_error = await _read_images(request, existing=0)
     if data is None or image_error:
         return templates.TemplateResponse(
@@ -255,7 +275,9 @@ async def new_entry_submit(request: Request, db: Session = Depends(get_db), user
         )
     entry = svc.create_entry(db, data)
     add_attachments(db, entry, uploads)
-    if (d := _pending_draft(db, form["draft_id"], user)) is not None:
+    if d is not None:
+        # 체크한 디버니 캡처만 첨부(초안에 딸린 것만 인정)
+        attach_to_entry(db, entry, [i for i in d.image_ids or [] if str(i) in chosen])
         d.status, d.entry_id = "saved", entry.id  # 고쳐서 저장한 초안도 처리 완료로
         db.commit()
     return RedirectResponse(f"/entries/{entry.id}", status_code=status.HTTP_303_SEE_OTHER)

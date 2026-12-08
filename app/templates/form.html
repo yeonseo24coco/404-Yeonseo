@@ -112,6 +112,17 @@
         {% endfor %}
       </ul>
       {% endif %}
+      {% if form.draft_images %}
+      <p class="hint">🐰 디버니 채팅에 올린 캡처예요. 체크한 것만 첨부돼요(비밀번호 등이 보이면 체크를 빼 주세요).</p>
+      <ul class="thumbs">
+        {% for img in form.draft_images %}
+        <li>
+          <img src="/api/agent/images/{{ img.id }}" alt="디버니 캡처 {{ loop.index }}" loading="lazy">
+          <label class="thumb-remove"><input type="checkbox" name="draft_image" value="{{ img.id }}" {% if img.checked %}checked{% endif %}> 첨부</label>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
       <div class="dropzone" data-dropzone>
         <input type="file" id="images-input" name="images" accept="image/png,image/jpeg,image/gif,image/webp" multiple data-image-input>
         <img class="mascot" src="/static/mascot.svg" alt="" width="36" height="36">

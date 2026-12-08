@@ -13,6 +13,8 @@ from typing import Literal
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.orm import Session
 
+from app.agent.images import conversation_images
+from app.agent.masking import mask_secrets
 from app.agent.models import AgentDraft
 from app.models import FIELD_LABELS
 from app.schemas import EntryIn
@@ -100,6 +102,11 @@ TOOLS: list[dict] = [
                 },
             },
             "status": {"type": "string", "enum": ["resolved", "unresolved"]},
+            "attach_screenshots": {
+                "type": "boolean",
+                "description": "대화에 올린 캡처를 기록에 첨부할지. 캡처에 비밀번호·키·토큰·DB 접속 정보·개인정보가 "
+                "보이면 false(사용자에게 그 이유를 말한다). 캡처가 없으면 무시된다. 기본 true",
+            },
         },
         ["title"],
     ),
@@ -202,16 +209,45 @@ def _tags_projects(db: Session, args: dict) -> ToolOutcome:
     return ToolOutcome(f"태그: {tags}\n프로젝트: {projects}", ui={"kind": "tool", "label": "태그·프로젝트 목록 확인"})
 
 
+def _mask_strings(value):
+    """캡처에서 옮겨 적은 글에도 비밀값이 섞일 수 있어서, 초안 글 전체를 한 번 더 가린다."""
+    if isinstance(value, str):
+        return mask_secrets(value).text
+    if isinstance(value, list):
+        return [_mask_strings(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _mask_strings(v) for k, v in value.items()}
+    return value
+
+
+def draft_view(draft: AgentDraft) -> dict:
+    """패널 초안 카드에 보낼 내용."""
+    return {
+        **draft.payload, "id": draft.id, "state": draft.status, "entry_id": draft.entry_id,
+        "image_ids": list(draft.image_ids or []), "attach_images": bool(draft.attach_images),
+    }
+
+
 def _draft(db: Session, args: dict, conversation_id: int) -> ToolOutcome:
-    data = EntryIn(**{**args, "tags": svc.normalize_tags(args.get("tags") or [])})
+    args = dict(args)
+    attach = args.pop("attach_screenshots", True)
+    data = EntryIn(**{**_mask_strings(args), "tags": svc.normalize_tags(args.get("tags") or [])})
     payload = data.model_dump(mode="json", exclude={"created_at", "visibility"})
-    draft = AgentDraft(conversation_id=conversation_id, payload=payload)
+    image_ids = [img.id for img in conversation_images(db, conversation_id)]
+    draft = AgentDraft(
+        conversation_id=conversation_id, payload=payload,
+        image_ids=image_ids, attach_images=bool(image_ids) and attach is not False,
+    )
     db.add(draft)
     db.commit()
+    note = ""
+    if image_ids:
+        note = (f" 캡처 {len(image_ids)}장은 저장할 때 함께 첨부됩니다." if draft.attach_images
+                else f" 캡처 {len(image_ids)}장은 첨부하지 않도록 해 두었습니다(사용자가 카드에서 바꿀 수 있음).")
     return ToolOutcome(
         f"초안 #{draft.id}을 사용자 화면에 카드로 보여 줬습니다. 아직 저장되지 않았습니다. "
-        "사용자가 [저장]을 누르면 저장됩니다.",
-        ui={"kind": "draft", "draft": {**payload, "id": draft.id, "state": "pending", "entry_id": None}},
+        "사용자가 [저장]을 누르면 저장됩니다." + note,
+        ui={"kind": "draft", "draft": draft_view(draft)},
     )
 
 

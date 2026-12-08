@@ -26,11 +26,12 @@
     <nav>
       {% block nav %}
       <a class="button ghost" href="/entries">기록</a>
+      <a class="button ghost" href="/interview">면접 노트</a>
       <a class="button ghost" href="/export.zip" title="모든 기록을 Markdown 파일(zip)로 내려받기">내보내기</a>
       {% endblock %}
+      <span class="nav-sep" aria-hidden="true"></span>
       <button type="button" class="icon-button" data-theme-toggle title="밝게/어둡게">◐</button>
       {% block nav_end %}
-      <a class="button primary" href="/entries/new">+ 새 기록</a>
       <form method="post" action="/logout" class="inline">
         <button type="submit" class="button ghost">로그아웃</button>
       </form>

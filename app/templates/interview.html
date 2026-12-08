@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}면접 노트 · 404 Yeonseo{% endblock %}
+{% block content %}
+<div class="iv-wrap">
+  <div class="iv-main">
+    <section class="hero iv-hero">
+      <div class="eyebrow">면접 노트</div>
+      <h1>말할 수 있는 <span class="accent">트러블슈팅</span> 만들기</h1>
+      <div class="iv-stats">
+        <div class="iv-stat"><div class="k">⭐ 대표 사례</div><div class="v">{{ b.all_cards | length }} <small>/ 목표 {{ b.target }}</small></div>
+          <div class="bar"><i style="width:{{ [100, (b.all_cards | length) * 100 // b.target] | min }}%"></i></div></div>
+        <div class="iv-stat"><div class="k">STAR 카드 완료</div><div class="v">{{ b.done }} <small>/ {{ b.all_cards | length }}</small></div>
+          <div class="bar"><i style="width:{{ (b.done * 100 // (b.all_cards | length)) if b.all_cards else 0 }}%"></i></div></div>
+        <div class="iv-stat"><div class="k">연습 횟수</div><div class="v">{{ b.practice_total }}<small>회</small></div>
+          <div class="bar"><i style="width:{{ [100, b.practice_total * 10] | min }}%"></i></div></div>
+        <div class="iv-stat"><div class="k">다시 볼 때 된 사례</div><div class="v">{{ b.stale | length }}<small>건</small></div>
+          <div class="bar warn"><i style="width:{{ ((b.stale | length) * 100 // (b.all_cards | length)) if b.all_cards else 0 }}%"></i></div></div>
+      </div>
+      <div class="iv-hero-actions">
+        <a class="button" href="/interview/summary">한 장 요약 보기</a>
+        <a class="button ghost" href="/interview/summary.md">Markdown 내려받기</a>
+      </div>
+    </section>
+
+    <section class="iv-box">
+      <h2>기술 키워드 지도 <span class="hint">내 기록의 태그 · 숫자는 사례 수</span></h2>
+      <div class="kw">
+        {% for name, count in b.keywords %}
+        <a class="kw-chip s{{ [count, 10] | min }}" href="/entries?tag={{ name | urlencode }}">{{ name }}<b>{{ count }}</b></a>
+        {% endfor %}
+        {% for t in b.missing_topics %}<span class="kw-gap" title="이 주제의 기록이 없어요">비어 있음: {{ t }}</span>{% endfor %}
+      </div>
+    </section>
+
+    <section class="iv-box iv-cases">
+      <h2>대표 사례 <span class="hint">프로젝트별 {{ 2 }}개 이상 권장 · 기록 상세 화면에서 ⭐</span></h2>
+      {% if b.projects %}
+      <div class="iv-tabs">
+        {% for name, n in b.projects %}
+        <a class="{% if name == current_project %}on{% endif %}" href="/interview?{{ qs(project=name) }}">{{ name }} {{ n }}</a>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% if b.cards %}
+      <ul class="iv-list">
+        {% for c in b.cards %}
+        <li class="{% if selected and selected.entry.id == c.entry.id %}sel{% endif %}">
+          <a href="/interview?{{ qs(project=current_project, entry=c.entry.id) }}">
+            <span class="star">★</span>
+            <span class="no">No.{{ '%03d' % c.entry.id }}</span>
+            <span class="t">{{ c.entry.title }}</span>
+            <span class="pill {{ c.state }}">{% if c.state == 'done' %}STAR 완료{% elif c.state == 'wip' %}작성 중{% else %}자동 초안{% endif %}</span>
+            <span class="prac">{% if c.practice_count %}연습 {{ c.practice_count }}회{% else %}연습 전{% endif %}</span>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">이 프로젝트에는 아직 ⭐ 대표 사례가 없어요. 아래 추천 후보나 기록 상세 화면에서 ⭐를 눌러 골라 주세요.</p>
+      {% endif %}
+
+      {% if b.candidates %}
+      <h3 class="iv-sub">추천 후보 <span class="hint">과정·회고가 많이 채워진 기록</span></h3>
+      <ul class="iv-cand">
+        {% for e in b.candidates %}
+        <li>
+          <a href="/entries/{{ e.id }}"><span class="no">No.{{ '%03d' % e.id }}</span> {{ e.title }}</a>
+          {% if e.project %}<span class="project">{{ e.project }}</span>{% endif %}
+          <form method="post" action="/entries/{{ e.id }}/star" class="inline">
+            <input type="hidden" name="next" value="/interview?{{ qs(project=e.project or None, entry=e.id) }}">
+            <button type="submit" class="button ghost">☆ 대표 사례로</button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </section>
+  </div>
+
+  <aside class="iv-box iv-card">
+    {% if selected %}
+    {% set e = selected.entry %}
+    <div class="iv-card-top">
+      <div>
+        {% if e.project %}<span class="project">{{ e.project }}</span>{% endif %}
+        <h3>{{ e.title }}</h3>
+      </div>
+      <span class="pill {{ selected.state }}">{% if selected.state == 'done' %}STAR 완료{% elif selected.state == 'wip' %}작성 중{% else %}자동 초안{% endif %}</span>
+    </div>
+    {% for k in STAR_KEYS %}
+    <div class="star-row">
+      <span class="l" title="{{ STAR_NAMES[k] }}">{{ STAR_LABELS[k] }}</span>
+      <div>{% if selected.star[k] %}{{ selected.star[k] }}{% else %}<span class="muted">(비어 있음)</span>{% endif %}
+        {% if not selected.edited[k] and selected.star[k] %}<span class="auto">자동</span>{% endif %}</div>
+    </div>
+    {% endfor %}
+    {% if e.my_role %}<div class="star-row"><span class="l role">역</span><div>{{ e.my_role }}</div></div>{% endif %}
+    {% if selected.impact %}<div class="star-row"><span class="l role">#</span><div>{{ selected.impact }}</div></div>{% endif %}
+    {% for g in selected.gaps %}<div class="blank">✎ {{ g }}</div>{% endfor %}
+    <details class="iv-script">
+      <summary><span>🎙 1분 답변 스크립트</span><span>예상 <b>{{ selected.seconds }}초</b> · 연습 {{ selected.practice_count }}회</span></summary>
+      <p>{{ selected.script }}</p>
+      {% if selected.seconds > 75 %}<p class="muted">조금 길어요. 1분 안쪽(약 300자)으로 줄여 보세요.</p>{% endif %}
+    </details>
+    <div class="acts">
+      <a class="button primary" href="/interview/cards/{{ e.id }}/edit">카드 고치기</a>
+      <form method="post" action="/interview/cards/{{ e.id }}/practice" class="inline">
+        <input type="hidden" name="next" value="/interview?{{ qs(project=current_project, entry=e.id) }}">
+        <button type="submit" class="button">🎙 소리 내어 연습했어요</button>
+      </form>
+      <a class="button ghost" href="/entries/{{ e.id }}">원본 기록</a>
+    </div>
+    {% else %}
+    <div class="empty iv-empty">
+      <img class="mascot mascot-empty" src="/static/mascot.svg" alt="디버니"><br>
+      대표 사례를 고르면 여기에 STAR 카드가 나와요.
+    </div>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

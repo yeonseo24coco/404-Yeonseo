@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import DEFAULT_JWT_SECRET, get_settings
 from app.agent import models as _agent_models  # noqa: F401  (테이블 매핑 등록)
-from app.routers import agent, api, auth, pages
+from app.routers import agent, api, auth, interview, pages
 from app.security import LoginRequired
 from app.templating import BASE_DIR
 
@@ -18,6 +18,7 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 app.include_router(auth.router)
 app.include_router(api.router)
 app.include_router(agent.router)
+app.include_router(interview.router)
 app.include_router(pages.router)
 
 if get_settings().jwt_secret == DEFAULT_JWT_SECRET:

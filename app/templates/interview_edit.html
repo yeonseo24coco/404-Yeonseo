@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}STAR 카드 · {{ v.entry.title }} · 404 Yeonseo{% endblock %}
+{% block container_class %}narrow-page{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="eyebrow">STAR 카드 · No.{{ '%03d' % v.entry.id }}</div>
+  <h1>{{ v.entry.title }}</h1>
+  <p class="muted">기록 내용으로 만든 자동 초안이 채워져 있어요. 말하듯이 고쳐 주세요. 그대로 둔 칸은 기록이 바뀌면 함께 바뀌어요.
+    <b>기록에 없는 경험은 쓰지 않는 게</b> 면접에서 안전해요.</p>
+  <form method="post" action="/interview/cards/{{ v.entry.id }}/edit" class="stack">
+    {% for k in STAR_KEYS %}
+    <label>{{ STAR_LABELS[k] }} · {{ STAR_NAMES[k] }}
+      {% if k == 'situation' %}<span class="hint">언제, 어디서, 무슨 문제가</span>
+      {% elif k == 'task' %}<span class="hint">무엇을 해야 했나</span>
+      {% elif k == 'action' %}<span class="hint">어떻게 원인을 좁혔고 무엇을 바꿨나 (가장 중요)</span>
+      {% else %}<span class="hint">어떻게 됐고, 다시 안 생기게 무엇을 했고, 무엇을 배웠나</span>{% endif %}
+      <textarea name="{{ k }}" rows="{{ 5 if k == 'action' else 3 }}">{{ v.star[k] }}</textarea>
+    </label>
+    {% endfor %}
+    <label>내 역할 <span class="hint">팀에서 내가 맡은 부분 (기록의 '내 역할' 칸과 같아요)</span>
+      <textarea name="my_role" rows="2" placeholder="예: 원인 특정과 서버 설정은 내가, axios 수정은 팀원이">{{ v.entry.my_role }}</textarea>
+    </label>
+    <label>결과(수치) <span class="hint">숫자로 말할 수 있는 결과</span>
+      <input name="impact" value="{{ v.impact }}" placeholder="예: 403 오류 0건, 수정까지 반나절">
+    </label>
+    <div class="actions">
+      <button type="submit" class="button primary">저장</button>
+      <a class="button ghost" href="/interview?entry={{ v.entry.id }}">취소</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

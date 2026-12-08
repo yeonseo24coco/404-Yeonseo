@@ -3,15 +3,18 @@
 <div class="section-head">
   <h2>{% if params.q %}검색 결과{% elif filtered %}필터 결과{% elif mode == "home" %}최근 기록{% else %}전체 기록{% endif %}</h2>
   <span class="count">{{ result.total }}건</span>
-  {% if mode == "home" and result.total > result.hits | length %}
-  <a class="see-all" href="{{ all_url }}">{% if filtered %}결과 {{ result.total }}건 모두 보기{% else %}전체 기록 보기{% endif %} →</a>
-  {% endif %}
+  <div class="head-actions">
+    {% if mode == "home" and result.total > result.hits | length %}
+    <a class="see-all" href="{{ all_url }}">{% if filtered %}결과 {{ result.total }}건 모두 보기{% else %}전체 기록 보기{% endif %} →</a>
+    {% endif %}
+    <a class="button primary small" href="/entries/new">+ 새 기록</a>
+  </div>
 </div>
 {% if not result.hits %}
   <div class="empty">
     <img class="mascot mascot-empty" src="/static/mascot.svg" alt="디버니"><br>
     {% if params.q %}"{{ params.q }}"에 해당하는 기록이 없습니다.{% elif filtered %}조건에 맞는 기록이 없습니다.{% else %}아직 기록이 없습니다.{% endif %}
-    <div class="actions" style="justify-content:center;margin-top:1rem"><a class="button primary" href="/entries/new">+ 새 기록 쓰기</a></div>
+    <div class="actions" style="justify-content:center;margin-top:1rem"><a class="button primary" href="/entries/new{% if params.q %}?title={{ params.q | urlencode }}{% endif %}">{% if params.q %}“{{ params.q | truncate(30) }}” 새 기록으로 남기기{% else %}+ 새 기록 쓰기{% endif %}</a></div>
   </div>
 {% endif %}
 <ul class="grid">

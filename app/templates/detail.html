@@ -52,6 +52,11 @@
 
   <div class="actions">
     <a class="button primary" href="/entries/{{ entry.id }}/edit">수정</a>
+    <form method="post" action="/entries/{{ entry.id }}/star" class="inline">
+      <button type="submit" class="button star-toggle {% if entry.starred %}on{% endif %}"
+              title="면접 노트의 대표 사례로 표시">{% if entry.starred %}★ 대표 사례{% else %}☆ 면접용으로{% endif %}</button>
+    </form>
+    {% if entry.starred %}<a class="button ghost" href="/interview?entry={{ entry.id }}{% if entry.project %}&project={{ entry.project | urlencode }}{% endif %}">STAR 카드 →</a>{% endif %}
     <a class="button" href="/entries">목록</a>
     <form method="post" action="/entries/{{ entry.id }}/delete" class="inline" style="margin-left:auto"
           onsubmit="return confirm('이 기록을 삭제할까요? 되돌릴 수 없습니다.');">

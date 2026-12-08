@@ -3,22 +3,27 @@
 POST /api/agent/chat                 대화 한 턴(Server-Sent Events 스트림)
 GET  /api/agent/status               사용 가능 여부, 모델, 오늘 예상 비용
 GET  /api/agent/conversations/latest 마지막 대화(패널 다시 열 때)
+POST /api/agent/images               채팅에 캡처 올리기(최대 3장) → id
+GET  /api/agent/images/{id}          올린 캡처 보기(본인 것만)
 POST /api/agent/drafts/{id}/save     초안 저장(확인 게이트: 여기서만 기록이 만들어진다)
 POST /api/agent/drafts/{id}/discard  초안 버리기
 """
 
 import json
+import re
 from collections.abc import Iterator
 
 import anthropic
-from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field, ValidationError
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi.responses import FileResponse, StreamingResponse
+from pydantic import BaseModel, Field, ValidationError, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agent.images import MAX_PER_MESSAGE, attach_to_entry, image_ids_in, image_path, save_image
 from app.agent.loop import run_turn
-from app.agent.models import AgentConversation, AgentDraft
+from app.agent.models import AgentConversation, AgentDraft, AgentImage
+from app.agent.tools import draft_view
 from app.agent.usage import spent_today
 from app.config import Settings, get_settings
 from app.db import SessionLocal, get_db
@@ -27,6 +32,7 @@ from app.models import User
 from app.schemas import EntryIn
 from app.security import require_api_user
 from app.services import entries as svc
+from app.services.attachments import AttachmentError, read_upload
 
 router = APIRouter(prefix="/api/agent")
 
@@ -41,9 +47,16 @@ def make_client(settings: Settings):
 
 
 class ChatIn(BaseModel):
-    message: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
+    message: str = Field(default="", max_length=MAX_MESSAGE_CHARS)
     conversation_id: int | None = None
     page_entry_id: int | None = None
+    image_ids: list[int] = Field(default_factory=list, max_length=MAX_PER_MESSAGE)
+
+    @model_validator(mode="after")
+    def _not_empty(self):
+        if not self.message.strip() and not self.image_ids:
+            raise ValueError("메시지나 캡처 중 하나는 있어야 해요")
+        return self
 
 
 def _sse(event: dict) -> str:
@@ -66,6 +79,31 @@ def agent_status(user: User = Depends(require_api_user), db: Session = Depends(g
         "daily_budget_usd": settings.agent_daily_budget_usd,
         "spent_today_usd": float(spent_today(db)),
     }
+
+
+@router.post("/images", status_code=status.HTTP_201_CREATED)
+async def upload_images(
+    files: list[UploadFile] = File(...), user: User = Depends(require_api_user), db: Session = Depends(get_db)
+):
+    if len(files) > MAX_PER_MESSAGE:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"캡처는 한 번에 {MAX_PER_MESSAGE}장까지 보낼 수 있어요.")
+    uploads = [await read_upload(f) for f in files]
+    saved = []
+    try:
+        for u in uploads:
+            saved.append(save_image(db, user.id, u))
+    except AttachmentError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    return [{"id": img.id, "url": f"/api/agent/images/{img.id}", "name": img.original_name} for img in saved]
+
+
+@router.get("/images/{image_id}")
+def get_image(image_id: int, user: User = Depends(require_api_user), db: Session = Depends(get_db)):
+    img = db.get(AgentImage, image_id)
+    if img is None or img.user_id != user.id or not image_path(img).exists():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "캡처를 찾을 수 없습니다")
+    return FileResponse(image_path(img), media_type=img.content_type,
+                        headers={"Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff"})
 
 
 @router.post("/chat")
@@ -92,8 +130,17 @@ def chat(body: ChatIn, user: User = Depends(require_api_user)):
                 db.add(conv)
                 db.commit()
                 db.refresh(conv)
+            images = []
+            for img_id in dict.fromkeys(body.image_ids):  # 같은 id 중복 제거, 순서 유지
+                img = db.get(AgentImage, img_id)
+                if img is None or img.user_id != user_id or img.conversation_id not in (None, conv.id):
+                    yield _sse({"type": "error", "message": "캡처를 찾을 수 없어요. 다시 올려 주세요."})
+                    return
+                img.conversation_id = conv.id
+                images.append(img)
+            db.commit()
             yield _sse({"type": "conversation", "id": conv.id})
-            for event in run_turn(db, client, settings, conv, body.message, body.page_entry_id):
+            for event in run_turn(db, client, settings, conv, body.message, body.page_entry_id, images):
                 yield _sse(event)
 
     return StreamingResponse(
@@ -101,6 +148,10 @@ def chat(body: ChatIn, user: User = Depends(require_api_user)):
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+# 서버가 붙인 안내(보고 있는 기록, 캡처 장수)는 화면에 다시 보이지 않게 뗀다
+_HIDDEN_NOTES = re.compile(r"\n\n\((?:사용자가 지금 보고 있는 기록: \d+번|캡처 \d+장을 함께 보냈습니다)\)")
 
 
 def _display_items(conv: AgentConversation) -> list[dict]:
@@ -113,7 +164,10 @@ def _display_items(conv: AgentConversation) -> list[dict]:
             continue
         text = "".join(texts)
         if m.role == "user":
-            items.append({"role": "user", "text": text.split("\n\n(사용자가 지금 보고 있는 기록:")[0]})
+            shown = _HIDDEN_NOTES.sub("", text)
+            if shown == "(캡처만 보냈어요)":
+                shown = ""
+            items.append({"role": "user", "text": shown, "image_ids": image_ids_in(blocks)})
         else:
             if items and items[-1]["role"] == "assistant":
                 items[-1]["text"] += text
@@ -139,9 +193,7 @@ def latest_conversation(user: User = Depends(require_api_user), db: Session = De
     return {
         "conversation": {"id": conv.id, "title": conv.title},
         "items": _display_items(conv),
-        "drafts": [
-            {**d.payload, "id": d.id, "state": d.status, "entry_id": d.entry_id} for d in drafts
-        ],
+        "drafts": [draft_view(d) for d in drafts],
     }
 
 
@@ -156,8 +208,16 @@ def _own_pending_draft(db: Session, draft_id: int, user: User) -> AgentDraft:
 
 
 @router.post("/drafts/{draft_id}/save")
-def save_draft(draft_id: int, user: User = Depends(require_api_user), db: Session = Depends(get_db)):
-    """확인 게이트: 사용자가 [저장]을 눌렀을 때만 실제 기록을 만든다."""
+def save_draft(
+    draft_id: int,
+    attach_images: bool | None = None,
+    user: User = Depends(require_api_user),
+    db: Session = Depends(get_db),
+):
+    """확인 게이트: 사용자가 [저장]을 눌렀을 때만 실제 기록을 만든다.
+
+    attach_images: 카드의 '캡처 첨부' 체크 상태. 안 보내면 초안에 정해 둔 값을 따른다.
+    """
     draft = _own_pending_draft(db, draft_id, user)
     try:
         data = EntryIn(**draft.payload)
@@ -167,7 +227,10 @@ def save_draft(draft_id: int, user: User = Depends(require_api_user), db: Sessio
     draft.status = "saved"
     draft.entry_id = entry.id
     db.commit()
-    return {"entry_id": entry.id, "url": f"/entries/{entry.id}"}
+    attached = 0
+    if draft.image_ids and (draft.attach_images if attach_images is None else attach_images):
+        attached = attach_to_entry(db, entry, list(draft.image_ids))
+    return {"entry_id": entry.id, "url": f"/entries/{entry.id}", "attached": attached}
 
 
 @router.post("/drafts/{draft_id}/discard")

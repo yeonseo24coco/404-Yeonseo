@@ -65,6 +65,7 @@ def to_out(entry: Entry) -> EntryOut:
         prevention=entry.prevention,
         lessons=entry.lessons,
         my_role=entry.my_role,
+        starred=entry.starred,
         status=entry.status,
         visibility=entry.visibility,
         tags=entry.tag_names,
