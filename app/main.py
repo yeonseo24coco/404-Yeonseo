@@ -1,4 +1,5 @@
 import logging
+from contextlib import asynccontextmanager
 from urllib.parse import quote
 
 from fastapi import FastAPI, Request, status
@@ -7,13 +8,25 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import DEFAULT_JWT_SECRET, get_settings
 from app.agent import models as _agent_models  # noqa: F401  (테이블 매핑 등록)
-from app.routers import agent, api, approaches, auth, interview, pages, project_review, resume
+from app.db import SessionLocal
+from app.routers import agent, api, approaches, auth, interview, pages, project_review, resume, study
 from app.security import LoginRequired
+from app.services.study import start_scheduler
 from app.templating import BASE_DIR
 
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="404 Yeonseo", version="0.1.0")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # AI 공부: 매일 07:00(한국 시간) 자동 갱신. 테스트에서는 YOUTUBE_DIGEST=false로 끈다
+    if get_settings().youtube_digest:
+        start_scheduler(SessionLocal, lambda s: agent.make_client(s), get_settings)
+    yield
+
+
+app = FastAPI(title="404 Yeonseo", version="0.1.0", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 app.include_router(auth.router)
 app.include_router(api.router)
@@ -22,6 +35,7 @@ app.include_router(interview.router)
 app.include_router(resume.router)
 app.include_router(project_review.router)
 app.include_router(approaches.router)
+app.include_router(study.router)
 app.include_router(pages.router)
 
 if get_settings().jwt_secret == DEFAULT_JWT_SECRET:

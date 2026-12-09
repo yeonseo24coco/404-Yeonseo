@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}채널 · AI 공부 · 404 Yeonseo{% endblock %}
+{% block container_class %}ap-container{% endblock %}
+{% block content %}
+{% include "_study_tabs.html" %}
+<div class="st-ch">
+  <section class="st-box">
+    <div class="lab">채널 추가</div>
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    <form method="post" action="/study/channels" class="st-ch-form">
+      <input name="channel" value="{{ form.channel or '' }}" required placeholder="channel_id(UC…) 또는 그게 들어 있는 채널 주소">
+      <input name="name" value="{{ form.name or '' }}" maxlength="200" placeholder="이름(비우면 RSS에서 가져옴)">
+      <select name="stage">{% for key, label in STAGES %}<option value="{{ key }}" {% if form.stage == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <button type="submit" class="button primary small">추가</button>
+    </form>
+    <p class="muted hint">채널 페이지 주소가 /@이름 형태면 channel_id가 안 보여요. 채널 페이지 소스에서 "channelId"를 찾거나, 디버니에게 물어보세요.</p>
+  </section>
+
+  <table class="st-ch-table">
+    <thead><tr><th>채널</th><th>분야</th><th>영상</th><th>마지막 확인</th><th></th></tr></thead>
+    <tbody>
+    {% for c in rows %}
+    <tr class="{% if not c.active %}off{% endif %}">
+      <td><a href="https://www.youtube.com/channel/{{ c.channel_id }}" target="_blank" rel="noopener noreferrer">{{ c.name }}</a></td>
+      <td>{{ STAGE_LABELS.get(c.stage, c.stage) }}</td>
+      <td>{{ video_counts.get(c.id, 0) }}</td>
+      <td class="muted">{% if c.last_checked_at %}{{ c.last_checked_at | kst('%m/%d %H:%M') }}{% else %}아직{% endif %}</td>
+      <td class="acts">
+        <form method="post" action="/study/channels/{{ c.id }}/toggle" class="inline"><button class="button ghost small">{% if c.active %}끄기{% else %}켜기{% endif %}</button></form>
+        <form method="post" action="/study/channels/{{ c.id }}/delete" class="inline"
+              onsubmit="return confirm('{{ c.name }} 채널을 지울까요? 이 채널의 영상 요약과 내 정리도 함께 지워져요.');">
+          <button class="button ghost small danger-text">삭제</button></form>
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5" class="muted">등록된 채널이 없어요.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <h2 class="st-sec-h" id="sources">AI 회사 공식 소식처 <span>{{ sources | length }}</span></h2>
+  <section class="st-box">
+    <div class="lab">소식처 추가 (RSS/Atom 피드 주소)</div>
+    {% if source_error %}<p class="error">{{ source_error }}</p>{% endif %}
+    <form method="post" action="/study/sources" class="st-ch-form st-src-form">
+      <input name="url" value="{{ source_form.url or '' }}" required placeholder="https://… 피드 주소">
+      <input name="company" value="{{ source_form.company or '' }}" required maxlength="80" placeholder="회사 (예: Anthropic)">
+      <input name="name" value="{{ source_form.name or '' }}" maxlength="200" placeholder="이름 (선택)">
+      <select name="kind">{% for key, label in KINDS %}<option value="{{ key }}" {% if source_form.kind == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <button type="submit" class="button primary small">추가</button>
+    </form>
+    <p class="muted hint">추가할 때 피드를 한 번 받아서 글이 있는지 확인해요. GitHub 저장소는 …/releases.atom 주소를 쓰면 돼요.</p>
+  </section>
+  <table class="st-ch-table">
+    <thead><tr><th>소식처</th><th>회사</th><th>종류</th><th>소식</th><th>마지막 확인</th><th></th></tr></thead>
+    <tbody>
+    {% for s in sources %}
+    <tr class="{% if not s.active %}off{% endif %}">
+      <td><a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.name }}</a></td>
+      <td>{{ s.company }}</td>
+      <td>{{ KIND_LABELS.get(s.kind, s.kind) }}</td>
+      <td>{{ item_counts.get(s.id, 0) }}</td>
+      <td class="muted">{% if s.last_checked_at %}{{ s.last_checked_at | kst('%m/%d %H:%M') }}{% else %}아직{% endif %}</td>
+      <td class="acts">
+        <form method="post" action="/study/sources/{{ s.id }}/toggle" class="inline"><button class="button ghost small">{% if s.active %}끄기{% else %}켜기{% endif %}</button></form>
+        <form method="post" action="/study/sources/{{ s.id }}/delete" class="inline"
+              onsubmit="return confirm('{{ s.name }} 소식처를 지울까요? 이 소식처의 소식도 함께 지워져요.');">
+          <button class="button ghost small danger-text">삭제</button></form>
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" class="muted">등록된 소식처가 없어요.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

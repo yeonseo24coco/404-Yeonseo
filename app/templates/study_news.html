@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}AI 소식 · AI 공부 · 404 Yeonseo{% endblock %}
+{% block container_class %}ap-container{% endblock %}
+{% block content %}
+{% include "_study_tabs.html" %}
+{% if running %}{% include "_study_running.html" %}{% endif %}
+
+{% if impact %}
+<section class="nw-impact">
+  <div class="lab">⚡ 최근 7일, 내 프로젝트에 영향 있는 변화</div>
+  <ul>
+    {% for n in impact %}
+    <li><b>{{ n.source.company }} · {{ NTYPE_LABELS.get(n.ntype, n.ntype) }}</b> — {{ n.summary.impact }}
+      <a href="#n-{{ n.id }}" class="muted">({{ n.title | truncate(40) }})</a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<div class="st-cols">
+  <aside class="st-side">
+    <div class="st-box">
+      <div class="lab">회사</div>
+      <div class="st-flt">
+        <a class="{% if not company %}on{% endif %}" href="/study/news?status={{ status }}{% if ntype %}&ntype={{ ntype }}{% endif %}">전체<span>{{ ncounts.all }}</span></a>
+        {% for c in companies %}
+        <a class="{% if company == c %}on{% endif %}" href="/study/news?company={{ c | urlencode }}&status={{ status }}{% if ntype %}&ntype={{ ntype }}{% endif %}">{{ c }}<span>{{ ncounts.company.get(c, 0) }}</span></a>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="st-box">
+      <div class="lab">종류</div>
+      <div class="st-flt">
+        <a class="{% if not ntype %}on{% endif %}" href="/study/news?status={{ status }}{% if company %}&company={{ company | urlencode }}{% endif %}">전체<span>{{ ncounts.all }}</span></a>
+        {% for key, label in NTYPES %}
+        <a class="{% if ntype == key %}on{% endif %}" href="/study/news?ntype={{ key }}&status={{ status }}{% if company %}&company={{ company | urlencode }}{% endif %}">{{ label }}<span>{{ ncounts.type.get(key, 0) }}</span></a>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="st-box">
+      <div class="lab">상태</div>
+      <div class="st-flt">
+        {% for key, label in [('todo', '안 읽음'), ('read', '읽음'), ('starred', '★ 중요'), ('all', '모두')] %}
+        <a class="{% if status == key %}on{% endif %}" href="/study/news?status={{ key }}{% if company %}&company={{ company | urlencode }}{% endif %}{% if ntype %}&ntype={{ ntype }}{% endif %}">{{ label }}<span>{{ ncounts[key] if key != 'all' else ncounts.all }}</span></a>
+        {% endfor %}
+      </div>
+    </div>
+  </aside>
+
+  <div class="st-feed">
+    {% for n in items %}{% include "_news_card.html" %}
+    {% else %}
+    <div class="st-empty"><p>{% if ncounts.all == 0 %}아직 소식이 없어요. 매일 오전 {{ hour }}시에 공식 피드를 확인해요. 바로 보려면 <b>지금 갱신</b>을 눌러 주세요.{% else %}이 조건에 맞는 소식이 없어요.{% endif %}</p></div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

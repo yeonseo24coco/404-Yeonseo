@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}모델 노트 · AI 공부 · 404 Yeonseo{% endblock %}
+{% block container_class %}ap-container{% endblock %}
+{% block content %}
+{% include "_study_tabs.html" %}
+<div class="st-models-head">
+  <p class="muted">모델마다 잘하는 일, 벤치마크(출처·날짜와 함께), 가격, 그리고 <b>내가 어디에 쓸지</b>를 내 말로 정리해요.</p>
+  <a class="button primary small" href="/study/models/new">+ 새 모델 노트</a>
+</div>
+
+{% if rows %}
+<ul class="ap-cards">
+  {% for m in rows %}
+  <li class="ap-card">
+    <a class="t" href="/study/models/{{ m.id }}">{{ m.name }}</a>
+    <div class="st-small muted">{{ m.vendor or '만든 곳 미입력' }}{% if m.released %} · {{ m.released }}{% endif %}</div>
+    {% if m.my_use %}<p class="r">내가 쓸 곳: {{ m.my_use | truncate(80) }}</p>
+    {% else %}<p class="d muted">아직 "내가 쓸 곳"을 안 적었어요.</p>{% endif %}
+    <div class="f">{% if m.benchmarks %}벤치마크 메모 있음{% else %}벤치마크 미입력{% endif %}<span class="go">자세히 →</span></div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="st-empty"><p>아직 모델 노트가 없어요. 직접 만들거나, 아래 용어에서 바로 만들 수 있어요.</p></div>
+{% endif %}
+
+{% if candidates %}
+<section class="st-cands">
+  <h3>영상에 나온 모델 <span>{{ candidates | length }}</span></h3>
+  <div class="row">
+    {% for t in candidates %}
+    <form method="post" action="/study/terms/{{ t.id }}/to-model" class="inline">
+      <button class="chip-btn" title="{{ t.explain }}">+ {{ t.name }}</button>
+    </form>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

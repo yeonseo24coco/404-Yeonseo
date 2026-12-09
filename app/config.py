@@ -31,6 +31,16 @@ class Settings(BaseSettings):
     stackexchange_key: str = ""  # stackapps.com 에서 무료 발급(선택). 비밀값은 아님
     # 디버니 프로젝트 리뷰: 공개 저장소는 비워도 됨(시간당 60회). 비공개 저장소는 읽기 전용 토큰 필요(비밀값)
     github_token: str = ""
+    # AI 공부: 매일 오전 7시(한국 시간)에 채널 RSS를 확인하고 새 영상 자막을 디버니가 요약한다
+    youtube_digest: bool = True  # false면 자동 갱신을 끈다('지금 갱신' 버튼은 동작)
+    youtube_hour: int = 7
+    youtube_max_per_run: int = 15  # 한 번에 요약할 최대 영상 수(나머지는 다음 갱신 때)
+    youtube_daily_budget_usd: float = 0.3  # 요약·내 정리 확인에 쓰는 하루 한도(채팅 예산과 별도로 먼저 확인)
+    # 자동 정리: 안 본 영상(중요·내 정리 없음)은 가져온 지 N일, '봤음'만 있는 영상은 본 지 N일 뒤 지운다
+    youtube_keep_days: int = 30
+    youtube_keep_watched_days: int = 90
+    news_max_per_run: int = 20  # AI 소식: 한 번에 정리할 최대 글 수
+    youtube_transcript_delay: float = 2.0  # 자막 요청 사이 쉬는 시간(초)
 
 
 @lru_cache

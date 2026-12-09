@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{% if note %}{{ note.name }} 고치기{% else %}새 모델 노트{% endif %} · 404 Yeonseo{% endblock %}
+{% block container_class %}narrow-page{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="eyebrow">AI 공부 · 모델 노트</div>
+  <h1>{% if note %}{{ note.name }}{% else %}새 모델 노트{% endif %}</h1>
+  <p class="muted">다 채우지 않아도 돼요. 숫자는 출처와 날짜를 같이 적어 두면 나중에 믿을 수 있어요.</p>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <form method="post" class="stack">
+    <label>모델 이름 <input name="name" value="{{ v.name or '' }}" maxlength="120" required placeholder="예: Claude Haiku 5.5"></label>
+    <label>만든 곳 <input name="vendor" value="{{ v.vendor or '' }}" maxlength="120" placeholder="예: Anthropic"></label>
+    <label>나온 때 <input name="released" value="{{ v.released or '' }}" maxlength="40" placeholder="예: 2026-11"></label>
+    <label>내가 쓸 곳 <span class="hint">이 노트에서 가장 중요한 칸 — 나는 이 모델을 어디에, 왜 쓸 것인가</span>
+      <textarea name="my_use" rows="3">{{ v.my_use or '' }}</textarea></label>
+    <label>잘하는 일 <span class="hint">Markdown 가능</span><textarea name="strengths" rows="3">{{ v.strengths or '' }}</textarea></label>
+    <label>벤치마크 <span class="hint">점수 · 출처 링크 · 날짜. 예: SWE-bench Verified 00% (회사 발표, 2026-11)</span>
+      <textarea name="benchmarks" rows="4">{{ v.benchmarks or '' }}</textarea></label>
+    <label>가격 <textarea name="price" rows="2">{{ v.price or '' }}</textarea></label>
+    <label>참고 링크 <textarea name="links" rows="2">{{ v.links or '' }}</textarea></label>
+    <div class="actions">
+      <button type="submit" class="button primary">저장</button>
+      <a class="button ghost" href="{% if note %}/study/models/{{ note.id }}{% else %}/study/models{% endif %}">취소</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

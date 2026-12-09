@@ -338,3 +338,164 @@ class Approach(Base):
     @property
     def step_list(self) -> list[str]:
         return [s.strip() for s in self.steps.splitlines() if s.strip()]
+
+
+class YtChannel(Base):
+    """AI 공부: 따라보는 유튜브 채널. RSS(키 없음)로 새 영상을 확인한다."""
+
+    __tablename__ = "yt_channel"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    channel_id: Mapped[str] = mapped_column(String(40), unique=True)  # UC로 시작
+    name: Mapped[str] = mapped_column(String(200))
+    stage: Mapped[str] = mapped_column(String(20), default="basics", server_default="basics")
+    active: Mapped[bool] = mapped_column(default=True, server_default="true")
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class YtVideo(Base):
+    """AI 공부: 영상 한 개와 디버니 요약, 내 정리. 자막 원문은 저장하지 않는다."""
+
+    __tablename__ = "yt_video"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    video_id: Mapped[str] = mapped_column(String(20), unique=True)
+    channel_id: Mapped[int] = mapped_column(ForeignKey("yt_channel.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(String(300))
+    url: Mapped[str] = mapped_column(String(300))
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    duration_sec: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    stage: Mapped[str] = mapped_column(String(20), default="basics", server_default="basics")
+    # pending 요약 전 / ok 요약됨 / no_transcript 자막 없음 / error 실패
+    state: Mapped[str] = mapped_column(String(20), default="pending", server_default="pending")
+    error: Mapped[str] = mapped_column(Text, default="", server_default="")
+    summary: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")  # points, terms, use
+    cost_usd: Mapped[float] = mapped_column(default=0, server_default="0")
+    status: Mapped[str] = mapped_column(String(10), default="todo", server_default="todo")  # todo | watched
+    starred: Mapped[bool] = mapped_column(default=False, server_default="false")
+    watched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    my_note: Mapped[str] = mapped_column(Text, default="", server_default="")
+    note_feedback: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    noted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    summarized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    channel: Mapped[YtChannel] = relationship(lazy="joined")
+
+
+class YtRun(Base):
+    """AI 공부: 갱신 한 번(매일 07:00 자동 또는 '지금 갱신')."""
+
+    __tablename__ = "yt_run"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(10))  # daily | manual
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    new_videos: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    summarized: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    failed: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    pruned: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # 정리로 지운 영상 수
+    message: Mapped[str] = mapped_column(Text, default="", server_default="")
+
+
+class StudyTerm(Base):
+    """AI 공부 벤치마크 사전: 영상 요약에 나온 용어. 설명은 디버니 초안이고 고칠 수 있다."""
+
+    __tablename__ = "study_term"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    kind: Mapped[str] = mapped_column(String(20), default="concept", server_default="concept")  # benchmark|model|tool|concept
+    explain: Mapped[str] = mapped_column(Text, default="", server_default="")
+    caveat: Mapped[str] = mapped_column(Text, default="", server_default="")  # 한계·주의(벤치마크는 특히)
+    my_note: Mapped[str] = mapped_column(Text, default="", server_default="")
+    source: Mapped[str] = mapped_column(String(10), default="ai", server_default="ai")  # ai | me
+    explained_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ModelNote(Base):
+    """AI 공부 모델 노트: 모델마다 내가 정리하는 카드."""
+
+    __tablename__ = "model_note"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    vendor: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    released: Mapped[str] = mapped_column(String(40), default="", server_default="")
+    strengths: Mapped[str] = mapped_column(Text, default="", server_default="")
+    benchmarks: Mapped[str] = mapped_column(Text, default="", server_default="")  # 점수 · 출처 · 날짜
+    price: Mapped[str] = mapped_column(Text, default="", server_default="")
+    my_use: Mapped[str] = mapped_column(Text, default="", server_default="")  # 나는 이걸 어디에 쓸 것인가
+    links: Mapped[str] = mapped_column(Text, default="", server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class YtSeen(Base):
+    """AI 공부: 정리로 지운 영상 ID(다시 가져오지 않게)."""
+
+    __tablename__ = "yt_seen"
+
+    video_id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    deleted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class NewsSource(Base):
+    """AI 소식: AI 회사 공식 피드(RSS/Atom)."""
+
+    __tablename__ = "news_source"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    company: Mapped[str] = mapped_column(String(80))
+    kind: Mapped[str] = mapped_column(String(20), default="news", server_default="news")  # news|release_notes|sdk|blog
+    url: Mapped[str] = mapped_column(String(500), unique=True)
+    active: Mapped[bool] = mapped_column(default=True, server_default="true")
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class NewsItem(Base):
+    """AI 소식 한 건과 디버니 정리. 원문은 피드에 온 짧은 글(excerpt)만 둔다."""
+
+    __tablename__ = "news_item"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source_id: Mapped[int] = mapped_column(ForeignKey("news_source.id", ondelete="CASCADE"))
+    guid: Mapped[str] = mapped_column(String(500))
+    title: Mapped[str] = mapped_column(String(500))
+    url: Mapped[str] = mapped_column(String(1000), default="", server_default="")
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    excerpt: Mapped[str] = mapped_column(Text, default="", server_default="")
+    categories: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    ntype: Mapped[str] = mapped_column(String(20), default="other", server_default="other")  # model|api|deprecation|other
+    state: Mapped[str] = mapped_column(String(20), default="pending", server_default="pending")  # pending|ok|error
+    error: Mapped[str] = mapped_column(Text, default="", server_default="")
+    summary: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    cost_usd: Mapped[float] = mapped_column(default=0, server_default="0")
+    status: Mapped[str] = mapped_column(String(10), default="todo", server_default="todo")  # todo | read
+    starred: Mapped[bool] = mapped_column(default=False, server_default="false")
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    summarized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    source: Mapped[NewsSource] = relationship(lazy="joined")
+
+    @property
+    def when(self) -> datetime:
+        return self.published_at or self.created_at
+
+
+class NewsSeen(Base):
+    """AI 소식: 정리로 지운 항목(다시 가져오지 않게)."""
+
+    __tablename__ = "news_seen"
+
+    source_id: Mapped[int] = mapped_column(ForeignKey("news_source.id", ondelete="CASCADE"), primary_key=True)
+    guid: Mapped[str] = mapped_column(String(500), primary_key=True)
+    deleted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>404 Yeonseo — AI 공부 목업</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="../../app/static/app.css">
+<style>
+  body { width: 1440px; min-height: 1180px; overflow: hidden; }
+  nav .button.on { color: var(--accent); background: var(--accent-soft); }
+  .wrap { padding: 1.4rem 2rem 2rem; max-width: 1240px; margin: 0 auto; }
+  .head { display: flex; align-items: flex-end; gap: 1rem; margin-bottom: 1rem; }
+  .head h1 { font: 700 24px/1.3 var(--pixel); margin: 0; }
+  .head .sub { font-size: .86rem; color: var(--muted); margin-top: .3rem; }
+  .head .sub b { color: var(--accent-strong); }
+  .head .right { margin-left: auto; display: flex; gap: .4rem; }
+  .tabs { display: flex; gap: .3rem; border-bottom: 1px solid var(--border); margin-bottom: 1.2rem; }
+  .tabs a { padding: .6rem 1rem; font-size: .9rem; font-weight: 600; color: var(--muted); text-decoration: none; border-bottom: 2.5px solid transparent; margin-bottom: -1px; }
+  .tabs a.on { color: var(--accent-strong); border-color: var(--accent); }
+  .tabs a i { font-style: normal; font-size: .72rem; background: var(--accent-soft); color: var(--accent-strong); border-radius: 999px; padding: 0 .45rem; margin-left: .3rem; }
+
+  .cols { display: grid; grid-template-columns: 250px 1fr; gap: 1.2rem; align-items: start; }
+  .side { display: flex; flex-direction: column; gap: 1rem; }
+  .box { background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); padding: .9rem 1rem; }
+  .box .lab { font-size: .76rem; color: var(--muted); font-weight: 700; margin-bottom: .5rem; }
+  .prog .num { font: 800 1.7rem/1.1 var(--sans); color: var(--accent-strong); }
+  .prog .num small { font-size: .8rem; color: var(--text); font-weight: 600; margin-left: .3rem; }
+  .prog .bar { height: 8px; border-radius: 99px; background: var(--surface-2); margin: .5rem 0 .3rem; overflow: hidden; }
+  .prog .bar i { display: block; height: 100%; width: 42%; background: var(--accent); }
+  .prog .s { font-size: .78rem; color: var(--muted); }
+  .flt { display: flex; flex-direction: column; gap: .15rem; }
+  .flt a { display: flex; justify-content: space-between; padding: .45rem .6rem; border-radius: 10px; font-size: .88rem; color: var(--text-strong); text-decoration: none; }
+  .flt a.on { background: var(--accent-soft); color: var(--accent-strong); font-weight: 700; }
+  .flt a span { font-size: .76rem; color: var(--muted); }
+
+  .feed { display: flex; flex-direction: column; gap: .9rem; }
+  .day { font-size: .8rem; color: var(--muted); font-weight: 700; margin: .2rem 0 -.2rem; }
+  .v { background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); padding: 1rem 1.2rem; display: grid; grid-template-columns: 160px 1fr; gap: 1rem; }
+  .thumb { width: 160px; height: 90px; border-radius: 10px; background: linear-gradient(135deg, #2b2233, #5a3d63); position: relative; }
+  .thumb span { position: absolute; right: 6px; bottom: 6px; font-size: .7rem; color: #fff; background: rgba(0,0,0,.6); border-radius: 4px; padding: 0 .3rem; }
+  .thumb::after { content: "▶"; position: absolute; inset: 0; display: grid; place-items: center; color: rgba(255,255,255,.85); font-size: 1.4rem; }
+  .meta { display: flex; gap: .5rem; align-items: center; font-size: .78rem; color: var(--muted); }
+  .stage { font-size: .72rem; font-weight: 700; padding: .1rem .5rem; border-radius: 999px; background: var(--surface-2); color: var(--chip-text); }
+  .meta .st { margin-left: auto; display: flex; gap: .3rem; }
+  .meta .st span { font-size: .74rem; padding: .15rem .6rem; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--muted); font-weight: 600; }
+  .meta .st span.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .v h3 { margin: .35rem 0 .45rem; font: 800 1.02rem/1.4 var(--sans); color: var(--text-strong); }
+  .v ul { margin: 0; padding-left: 1.1rem; font-size: .88rem; line-height: 1.7; color: var(--text); }
+  .terms { display: flex; gap: .3rem; flex-wrap: wrap; margin-top: .5rem; align-items: center; font-size: .76rem; color: var(--muted); }
+  .terms a { font-size: .74rem; padding: .1rem .55rem; border-radius: 999px; border: 1px solid var(--chip-border); color: var(--chip-text); text-decoration: none; }
+  .use { margin-top: .5rem; font-size: .84rem; background: #ecf8f1; color: #175c3a; border-radius: 10px; padding: .4rem .7rem; }
+  .mynote { margin-top: .7rem; border-top: 1px dashed var(--border-strong); padding-top: .7rem; }
+  .mynote .k { font-size: .78rem; font-weight: 700; color: var(--text); margin-bottom: .35rem; display: flex; gap: .4rem; align-items: center; }
+  .mynote textarea { width: 100%; min-height: 64px; font-size: .86rem; border-radius: 10px; border: 1.5px solid var(--border-strong); padding: .5rem .7rem; background: var(--surface); }
+  .dfb { margin-top: .5rem; display: flex; gap: .6rem; align-items: flex-start; font-size: .84rem; line-height: 1.55; background: var(--surface-2); border-radius: 12px; padding: .55rem .75rem; }
+  .dfb img { width: 30px; height: 30px; }
+  .dfb b { color: var(--accent-strong); }
+  .more { font-size: .8rem; color: var(--accent); font-weight: 600; margin-top: .4rem; display: inline-block; }
+  .note { position: absolute; right: 2rem; bottom: .6rem; font-size: .72rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#"><span class="code">404</span> Yeonseo</a>
+  <nav>
+    <a class="button ghost" href="#">기록</a>
+    <a class="button ghost" href="#">문제해결 방식</a>
+    <a class="button ghost on" href="#">AI 공부</a>
+    <a class="button ghost" href="#">면접 노트</a>
+    <a class="button ghost" href="#">내보내기</a>
+    <span class="nav-sep"></span>
+    <button type="button" class="icon-button">◐</button>
+    <a class="button ghost" href="#">로그아웃</a>
+  </nav>
+</header>
+
+<div class="wrap">
+  <div class="head">
+    <div>
+      <h1>AI 공부</h1>
+      <div class="sub">매일 오전 7시, 채널 14곳의 새 영상을 디버니가 요약해요 · 오늘 새 영상 <b>3</b></div>
+    </div>
+    <div class="right">
+      <a class="button ghost small" href="#">지금 갱신</a>
+      <a class="button ghost small" href="#">채널 관리</a>
+    </div>
+  </div>
+
+  <nav class="tabs">
+    <a class="on" href="#">오늘의 요약<i>3</i></a>
+    <a href="#">모델 노트</a>
+    <a href="#">벤치마크 사전</a>
+    <a href="#">채널</a>
+  </nav>
+
+  <div class="cols">
+    <aside class="side">
+      <div class="box prog">
+        <div class="lab">이번 주 공부</div>
+        <div class="num">5<small>/ 12개 봤음</small></div>
+        <div class="bar"><i></i></div>
+        <div class="s">내 말로 정리 2개 · 디버니 확인 1개</div>
+      </div>
+      <div class="box">
+        <div class="lab">단계</div>
+        <div class="flt">
+          <a class="on" href="#">전체<span>12</span></a>
+          <a href="#">① 기초<span>3</span></a>
+          <a href="#">② 모델·벤치마크<span>4</span></a>
+          <a href="#">③ 에이전트·구현<span>3</span></a>
+          <a href="#">④ 현업·인터뷰<span>2</span></a>
+        </div>
+      </div>
+      <div class="box">
+        <div class="lab">상태</div>
+        <div class="flt">
+          <a class="on" href="#">볼 것<span>7</span></a>
+          <a href="#">봤음<span>5</span></a>
+          <a href="#">★ 중요<span>2</span></a>
+        </div>
+      </div>
+    </aside>
+
+    <div class="feed">
+      <div class="day">오늘 · 12월 10일 (목) 07:00</div>
+
+      <article class="v">
+        <div class="thumb"><span>18:40</span></div>
+        <div>
+          <div class="meta">3Blue1Brown<span class="stage">① 기초</span><div class="st"><span>봤음</span><span>★ 중요</span></div></div>
+          <h3>But what is a neural network?</h3>
+          <ul>
+            <li>신경망은 숫자를 담은 '뉴런'이 층으로 이어진 함수다</li>
+            <li>가중치와 편향을 바꾸면 같은 구조로도 다른 일을 하게 된다</li>
+            <li>손글씨 숫자 인식을 예로, 층마다 무엇을 감지하는지 보여 준다</li>
+          </ul>
+          <div class="terms">나오는 용어 <a href="#">뉴런</a><a href="#">가중치</a><a href="#">활성화 함수</a></div>
+          <div class="mynote">
+            <div class="k">내 말로 정리 <span class="hint">3줄이면 충분해요</span></div>
+            <textarea>신경망은 입력 숫자에 가중치를 곱해 더하고, 층을 지날수록 더 큰 특징을 찾는 구조다. 학습은 가중치를 맞추는 과정이다.</textarea>
+            <div class="dfb"><img src="../../app/static/mascot.svg" alt=""><div><b>잘 이해했어요.</b> "학습 = 가중치 맞추기"가 핵심이에요. 다만 편향(bias)이 빠졌어요. 다음 영상(경사 하강법)에서 '어떻게 맞추는지'가 나와요.</div></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="v">
+        <div class="thumb"><span>32:10</span></div>
+        <div>
+          <div class="meta">AI Explained<span class="stage">② 모델·벤치마크</span><div class="st"><span>봤음</span><span>★ 중요</span></div></div>
+          <h3>Opus 5.5: How Close Are We to Automated AI Research?</h3>
+          <ul>
+            <li>새 모델의 발표 수치를 system card 원문과 나란히 놓고 비교한다</li>
+            <li>벤치마크 점수가 실제 작업 능력과 어디서 어긋나는지 짚는다</li>
+            <li>연구 자동화 주장에서 확인된 것과 아직 아닌 것을 나눈다</li>
+          </ul>
+          <div class="terms">나오는 용어 <a href="#">system card</a><a href="#">SWE-bench</a><a href="#">에이전트 평가</a></div>
+          <div class="use">💡 내가 써먹을 점: 모델을 고를 때 발표 점수만 보지 말고, 내 작업과 비슷한 평가를 따로 확인한다</div>
+          <a class="more" href="#">+ 내 말로 정리하기</a>
+        </div>
+      </article>
+
+      <article class="v">
+        <div class="thumb"><span>15:02</span></div>
+        <div>
+          <div class="meta">Sam Witteveen<span class="stage">③ 에이전트·구현</span><div class="st"><span>봤음</span><span>★ 중요</span></div></div>
+          <h3>The Latency Budget - 3 Agent Patterns</h3>
+          <ul>
+            <li>에이전트 응답 시간을 '예산'으로 보고 단계마다 나눠 쓴다</li>
+            <li>세 가지 패턴을 코드로 비교한다</li>
+          </ul>
+          <div class="terms">나오는 용어 <a href="#">latency</a><a href="#">병렬 호출</a></div>
+          <a class="more" href="#">+ 내 말로 정리하기</a>
+        </div>
+      </article>
+    </div>
+  </div>
+</div>
+<div class="note">목업 · 영상 제목·채널은 실제(조사 결과), 요약·피드백 문장과 숫자는 화면 설명용 예시</div>
+</body>
+</html>
