@@ -56,7 +56,7 @@ def _migrated_db():
 def _clean_tables():
     yield
     with SessionLocal() as db:
-        db.execute(text("TRUNCATE project_review, resume_item, resume_project, resume_version, interview_question, interview_practice, interview_card, agent_image, agent_draft, agent_usage, agent_message, agent_conversation, attachment, api_token, reference_link, entry_tag, entry, tag, app_user RESTART IDENTITY CASCADE"))
+        db.execute(text("TRUNCATE approach_entry, approach, project_review, resume_item, resume_project, resume_version, interview_question, interview_practice, interview_card, agent_image, agent_draft, agent_usage, agent_message, agent_conversation, attachment, api_token, reference_link, entry_tag, entry, tag, app_user RESTART IDENTITY CASCADE"))
         db.commit()
 
 

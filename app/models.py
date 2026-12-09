@@ -126,6 +126,8 @@ class Entry(Base):
     my_role: Mapped[str] = mapped_column(Text, default="", server_default="")
     # 면접 노트 대표 사례(⭐)
     starred: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # 이 문제를 누가 찾았나(0015): '' 모름 / self 내가 먼저 / requested 요청받음 / incident 장애로 드러남
+    discovery: Mapped[str] = mapped_column(String(20), default="", server_default="")
     status: Mapped[str] = mapped_column(String(20), default="unresolved", server_default="unresolved")
     visibility: Mapped[str] = mapped_column(String(20), default="private", server_default="private")
     created_at: Mapped[datetime] = mapped_column(
@@ -300,3 +302,39 @@ class ReferenceLink(Base):
     url: Mapped[str] = mapped_column(String(2000))
     title: Mapped[str] = mapped_column(String(200), default="", server_default="")
     position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
+approach_entry = Table(
+    "approach_entry",
+    Base.metadata,
+    Column("approach_id", ForeignKey("approach.id", ondelete="CASCADE"), primary_key=True),
+    Column("entry_id", ForeignKey("entry.id", ondelete="CASCADE"), primary_key=True),
+    Column("created_at", DateTime(timezone=True), server_default=func.now()),
+)
+
+
+class Approach(Base):
+    """나의 문제해결 방식. 기록 여러 개가 근거로 붙는다(approach_entry)."""
+
+    __tablename__ = "approach"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    category: Mapped[str] = mapped_column(String(20), default="build", server_default="build")
+    definition: Mapped[str] = mapped_column(Text, default="", server_default="")
+    when_to_use: Mapped[str] = mapped_column(Text, default="", server_default="")
+    steps: Mapped[str] = mapped_column(Text, default="", server_default="")  # 한 줄에 한 단계
+    result: Mapped[str] = mapped_column(Text, default="", server_default="")
+    not_fit: Mapped[str] = mapped_column(Text, default="", server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    entries: Mapped[list[Entry]] = relationship(
+        secondary=approach_entry, order_by=lambda: Entry.id, lazy="selectin", passive_deletes=True
+    )
+
+    @property
+    def step_list(self) -> list[str]:
+        return [s.strip() for s in self.steps.splitlines() if s.strip()]

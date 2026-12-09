@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{% if approach %}방식 고치기{% else %}새 방식{% endif %} · 404 Yeonseo{% endblock %}
+{% block container_class %}narrow-page{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="eyebrow">문제해결 방식</div>
+  <h1>{% if approach %}{{ approach.title }}{% else %}새 방식 정의하기{% endif %}</h1>
+  <p class="muted">"이럴 땐 늘 이렇게 했다"를 내 말로 적어 주세요. 다 채우지 않아도 저장돼요.</p>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <form method="post" class="stack">
+    <input type="hidden" name="entry" value="{{ v.entry or '' }}">
+    <label>방식 이름 <span class="hint">한 문장으로, 행동이 보이게</span>
+      <input name="title" value="{{ v.title or '' }}" maxlength="200" required placeholder="예: 막는 건 서버에서 한 번 더">
+    </label>
+    <label>분류
+      <select name="category">
+        {% for key, label in CATEGORIES %}<option value="{{ key }}" {% if v.category == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>한 줄 정의 <span class="hint">무엇을 하고, 왜 그렇게 하는지</span>
+      <textarea name="definition" rows="2">{{ v.definition or '' }}</textarea>
+    </label>
+    <label>결과 <span class="hint">숫자로 말할 수 있으면 가장 좋아요</span>
+      <input name="result" value="{{ v.result or '' }}" placeholder="예: 고객 대기 시간 31초 → 3~4초">
+    </label>
+    <label>언제 쓰나 <span class="hint">이 방식을 꺼내게 되는 신호</span>
+      <textarea name="when_to_use" rows="2">{{ v.when_to_use or '' }}</textarea>
+    </label>
+    <label>어떻게 <span class="hint">한 줄에 한 단계</span>
+      <textarea name="steps" rows="4">{{ v.steps or '' }}</textarea>
+    </label>
+    <label>안 맞는 경우 <span class="hint">이 방식이 과하거나 틀린 상황</span>
+      <textarea name="not_fit" rows="2">{{ v.not_fit or '' }}</textarea>
+    </label>
+    <div class="actions">
+      <button type="submit" class="button primary">저장</button>
+      <a class="button ghost" href="/approaches{% if approach %}?id={{ approach.id }}{% endif %}">취소</a>
+    </div>
+  </form>
+</section>
+{% endblock %}
