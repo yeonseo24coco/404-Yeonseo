@@ -7,6 +7,7 @@
 **"무엇이 막혔나요?"**<br>
 막혔던 오류를 기록하고, 다시 찾고, 그 속에서 나만의 문제해결 방식을 꺼내는 개인 사이트예요.<br>
 옆에는 도트 토끼 **디버니**(debug + bunny)가 같이 있어요. 🐰♥
+내가 쓰려고 만든 web이라 제 취향을 넣었어요!
 
 `FastAPI` · `Jinja2 + HTMX` · `PostgreSQL 18` · `SQLAlchemy/Alembic` · `Claude API (Haiku)` · `Docker Compose`
 
