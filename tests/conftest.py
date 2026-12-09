@@ -14,6 +14,7 @@ class _TestSettings(BaseSettings):
 TEST_DATABASE_URL = _TestSettings().test_database_url
 # app 모듈을 import하기 전에 DB 주소를 테스트 DB로 바꿔야 한다.
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+os.environ["YOUTUBE_DIGEST"] = "false"  # 테스트 중 자동 갱신 스레드를 띄우지 않는다
 os.environ["JWT_SECRET"] = "test-secret-key-that-is-long-enough-for-hs256"
 # 테스트 이미지는 임시 폴더에 저장한다(실제 uploads 폴더는 건드리지 않음)
 import tempfile  # noqa: E402
@@ -49,6 +50,11 @@ def _migrated_db():
     cfg.set_main_option("sqlalchemy.url", TEST_DATABASE_URL)
     cfg.attributes["configure_logger"] = False
     command.upgrade(cfg, "head")
+    # 마이그레이션이 넣는 기본 채널·소식처는 지운다(테스트는 각자 필요한 것만 만든다)
+    engine = create_engine(TEST_DATABASE_URL)
+    with engine.begin() as conn:
+        conn.execute(text("TRUNCATE yt_channel, news_source RESTART IDENTITY CASCADE"))
+    engine.dispose()
     yield
 
 
@@ -56,7 +62,7 @@ def _migrated_db():
 def _clean_tables():
     yield
     with SessionLocal() as db:
-        db.execute(text("TRUNCATE resume_item, resume_project, resume_version, interview_question, interview_practice, interview_card, agent_image, agent_draft, agent_usage, agent_message, agent_conversation, attachment, api_token, reference_link, entry_tag, entry, tag, app_user RESTART IDENTITY CASCADE"))
+        db.execute(text("TRUNCATE approach_suggestion, news_seen, news_item, news_source, yt_seen, model_note, study_term, yt_run, yt_video, yt_channel, approach_entry, approach, project_review, resume_item, resume_project, resume_version, interview_question, interview_practice, interview_card, agent_image, agent_draft, agent_usage, agent_message, agent_conversation, attachment, api_token, reference_link, entry_tag, entry, tag, app_user RESTART IDENTITY CASCADE"))
         db.commit()
 
 

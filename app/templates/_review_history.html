@@ -1,0 +1,12 @@
+<div class="rv-history" id="rv-history" {% if oob %}hx-swap-oob="true"{% endif %}>
+  <h3>지난 리뷰</h3>
+  {% if history %}
+  <ul>
+    {% for h in history %}
+    <li class="{% if r and h.id == r.id %}on{% endif %}"><a href="/interview/review?id={{ h.id }}">
+      <span class="repo">{{ h.repo.split('/')[-1] }}</span>
+      <span class="muted">{{ h.created_at | kst('%m.%d %H:%M') }}</span></a></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted">아직 리뷰가 없어요.</p>{% endif %}
+</div>

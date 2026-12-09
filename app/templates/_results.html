@@ -7,6 +7,7 @@
     {% if mode == "home" and result.total > result.hits | length %}
     <a class="see-all" href="{{ all_url }}">{% if filtered %}결과 {{ result.total }}건 모두 보기{% else %}전체 기록 보기{% endif %} →</a>
     {% endif %}
+    {% if mode == "all" %}<a class="button ghost small" href="/export.zip" title="모든 기록을 Markdown 파일(zip)로 내려받기">⬇ 내보내기</a>{% endif %}
     <a class="button primary small" href="/entries/new">+ 새 기록</a>
   </div>
 </div>
@@ -26,7 +27,8 @@
     </div>
     {% if hit.entry.project %}<a class="project" href="/entries?project={{ hit.entry.project | urlencode }}">{{ hit.entry.project }}</a>{% endif %}
     <a class="title" href="/entries/{{ hit.entry.id }}">{{ hit.title_html }}</a>
-    {% if hit.snippet_html %}<p class="snippet">{{ hit.snippet_html }}</p>{% endif %}
+    {% if params.q and hit.snippet_html %}<p class="snippet">{{ hit.snippet_html }}</p>
+    {% elif hit.summary %}<dl class="card-sum">{% for k, v in hit.summary %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endfor %}</dl>{% endif %}
     <div class="card-bottom">
       <div class="chips">
         {% for t in hit.entry.tag_names %}<a class="chip" href="/entries?tag={{ t | urlencode }}">{{ t }}</a>{% endfor %}

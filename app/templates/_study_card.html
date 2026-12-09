@@ -1,0 +1,49 @@
+{% set s = v.summary or {} %}
+<article class="st-v" id="v-{{ v.id }}">
+  <a class="thumb" href="{{ v.url }}" target="_blank" rel="noopener noreferrer" aria-label="유튜브에서 보기">
+    <img src="https://i.ytimg.com/vi/{{ v.video_id }}/mqdefault.jpg" alt="" loading="lazy">
+    {% if v.duration_sec %}<span>{{ '%d:%02d' % (v.duration_sec // 60, v.duration_sec % 60) }}</span>{% endif %}
+  </a>
+  <div class="body">
+    <div class="meta">{{ v.channel.name }}<span class="stage">{{ STAGE_LABELS.get(v.stage, v.stage) }}</span>
+      <div class="st-btns">
+        <button type="button" class="{% if v.status == 'watched' %}on{% endif %}" hx-post="/study/videos/{{ v.id }}/watched"
+                hx-target="#v-{{ v.id }}" hx-swap="outerHTML">{% if v.status == 'watched' %}✓ 봤음{% else %}봤음{% endif %}</button>
+        <button type="button" class="{% if v.starred %}on{% endif %}" hx-post="/study/videos/{{ v.id }}/star"
+                hx-target="#v-{{ v.id }}" hx-swap="outerHTML">★ 중요</button>
+      </div>
+    </div>
+    <h3><a href="{{ v.url }}" target="_blank" rel="noopener noreferrer">{{ v.title }}</a></h3>
+    {% if v.state == 'ok' %}
+    <ul class="pts">{% for p in s.get('points', []) %}<li>{{ p }}</li>{% endfor %}</ul>
+    {% if s.get('terms') %}<div class="terms">나오는 용어 {% for t in s.terms %}<a href="/study?status=all&term={{ t | urlencode }}">{{ t }}</a>{% endfor %}</div>{% endif %}
+    {% if s.get('use') %}<div class="use">💡 내가 써먹을 점: {{ s.use }}</div>{% endif %}
+    {% elif v.state == 'pending' %}<p class="muted state">요약 기다리는 중 (다음 갱신 때 만들어요)</p>
+    {% else %}<p class="muted state">{{ v.error or '요약하지 못했어요.' }} 제목을 눌러 유튜브에서 볼 수 있어요.</p>{% endif %}
+
+    {% set fb = v.note_feedback or {} %}
+    <details class="mynote" {% if open_note or v.my_note %}open{% endif %}>
+      <summary>{% if v.my_note %}내 말로 정리{% else %}+ 내 말로 정리하기{% endif %}</summary>
+      <form hx-post="/study/videos/{{ v.id }}/note" hx-target="#v-{{ v.id }}" hx-swap="outerHTML"
+            hx-indicator="#v-{{ v.id }}-busy" hx-disabled-elt="find button">
+        <textarea name="note" rows="3" maxlength="3000" placeholder="영상을 보고 핵심을 내 말로 3줄 정도 적어 보세요">{{ v.my_note }}</textarea>
+        <div class="row">
+          <button type="submit" class="button small ghost">저장</button>
+          <button type="submit" name="check" value="1" class="button small">🐰 디버니에게 확인받기</button>
+          <span class="htmx-indicator muted" id="v-{{ v.id }}-busy">디버니가 읽는 중…</span>
+        </div>
+      </form>
+      {% if error %}<p class="error">{{ error }}</p>{% endif %}
+      {% if fb %}
+      <div class="dfb">
+        <img src="/static/mascot.svg" alt="" width="30" height="30">
+        <div>
+          <b class="lv">{{ fb.level }}</b> {{ fb.feedback }}
+          {% if fb.missing %}<div class="miss">빠진 것: {{ fb.missing | join(' · ') }}</div>{% endif %}
+          {% for w in fb.wrong %}<div class="wr">“{{ w.quote }}” → {{ w.fix }}</div>{% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </details>
+  </div>
+</article>

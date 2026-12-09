@@ -1,75 +1,143 @@
+<div align="center">
+
+<img src="app/static/mascot.svg" width="96" alt="디버니">
+
 # 404 Yeonseo
 
-개인 트러블슈팅 기록 웹앱. 오류를 빠르게 기록하고, 오류 메시지 일부나 키워드로 다시 찾는다.
-계획은 [docs/plan.md](docs/plan.md) 참고. LLM 없음.
-- **1단계(MVP)**: 기록 CRUD, 템플릿, 태그, 전문 검색, 로그인(JWT)
-- **2-1단계**: 참고 링크, Markdown 내보내기, 기존 메모 가져오기(import), 자동 DB 백업
-- **2-2b단계**: Claude Code용 MCP 서버(내 기록 검색·저장), API 토큰, 태그 이름 검색, Stack Overflow MCP 연결
-- **2-2a단계**: 관련 기록 추천(pg_trgm 유사도 + 태그), 에러 화면 이미지 첨부(붙여넣기·끌어다 놓기)
-- **3-1단계**: 디버니 웹 채팅 에이전트(Claude API + 서버 도구 + 저장 확인 게이트 + 마스킹 + 하루 예산)
+**"무엇이 막혔나요?"**<br>
+막혔던 오류를 기록하고, 다시 찾고, 그 속에서 나만의 문제해결 방식을 꺼내는 개인 사이트예요.<br>
+옆에는 도트 토끼 **디버니**(debug + bunny)가 같이 있어요. 🐰♥
 
-- 스택: FastAPI + Jinja2/HTMX + SQLAlchemy/Alembic + PostgreSQL 18(pg_trgm)
-- 필요: Docker Desktop, Python 3.12 이상(로컬 실행·테스트용)
+`FastAPI` · `Jinja2 + HTMX` · `PostgreSQL 18` · `SQLAlchemy/Alembic` · `Claude API (Haiku)` · `Docker Compose`
 
-## 실행 방법 A: Docker로 전부 실행 (가장 간단)
+</div>
+
+<p align="center"><img src="docs/screens/home.png" width="860" alt="첫 화면: 큰 검색창, 숫자 카드 4개, 최근 활동, 오늘 디버니 사용량"></p>
+
+---
+
+## 🗺 둘러보기
+
+| 메뉴 | 하는 일 |
+| --- | --- |
+| 🏠 **첫 화면** | 기록·영상·소식·용어·방식을 **한 번에 찾는** 검색창, 숫자 카드 4개, 최근 활동, **오늘 디버니 사용량**(토큰·비용·기능별). 디버니가 둥실거리고 눈을 깜빡이며 말을 걸어요 |
+| 🗂 **기록** | 증상·오류 메시지·원인·해결·재발 방지·배운 점·내 역할을 남기는 트러블슈팅 노트. 카드에는 원인·해결 한 줄 요약, 비슷한 기록 추천, 에러 화면 첨부, Markdown 내보내기 |
+| 🧩 **문제해결 방식** | 기록에서 반복해서 쓴 방식을 이름 붙여 정리해요. 근거 기록과 **"이 문제는 누가 찾았나"**(내가 먼저 / 요청받음 / 장애로)를 남겨 "능동적으로 문제를 찾은 경험"을 숫자로 보여 줘요. 디버니가 기록을 읽고 방식을 **제안**하기도 해요 |
+| 📺 **AI 공부** | 매일 오전 7시, 유튜브 채널 14곳과 AI 회사 공식 소식 8곳을 디버니가 요약해요. 오늘의 요약 · AI 소식 · 모델 노트 · 벤치마크 사전 · 채널·소식처 |
+| 🎯 **면접 노트** | 대표 사례(STAR), 질문 답변 노트와 **디버니 채점**, 모의 면접, 이력서 초안, GitHub **프로젝트 리뷰** |
+| 🐰 **디버니** | 모든 화면 오른쪽 아래. 내 기록을 먼저 찾아보고, 없으면 Stack Overflow까지 찾아봐요. 캡처나 `.md` 파일로 기록 초안도 만들어요(저장은 내가 확인한 뒤에만) |
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screens/ai-study.png" alt="AI 공부: 영상 요약 카드"><br><sub>📺 AI 공부 · 오늘의 요약 — 핵심 3줄, 나오는 용어, 내가 써먹을 점, 내 말로 정리 + 디버니 확인</sub></td>
+<td width="50%"><img src="docs/screens/ai-news.png" alt="AI 소식: 공식 피드 정리"><br><sub>📰 AI 소식 — 새 모델 / API·가격 변경 / 지원 종료, 내 프로젝트에 영향 있는지</sub></td>
+</tr>
+<tr>
+<td><img src="docs/mockups/approaches.png" alt="문제해결 방식"><br><sub>🧩 문제해결 방식 — 근거 기록과 "내가 먼저 발견한 문제" 비율</sub></td>
+<td><img src="docs/screens/glossary.png" alt="벤치마크 사전"><br><sub>📖 벤치마크 사전 — 무엇을 재는지, ⚠ 한계까지</sub></td>
+</tr>
+<tr>
+<td><img src="docs/mockups/interview-notes.png" alt="면접 노트"><br><sub>🎯 면접 노트 — 질문 답변 노트와 채점</sub></td>
+<td><img src="docs/mockups/agent-chat.png" alt="디버니 채팅"><br><sub>🐰 디버니 채팅 — 내 기록에서 먼저 찾기</sub></td>
+</tr>
+</table>
+
+## ✨ 작은 디테일
+
+- 마우스 포인터는 **픽셀 하트**, 첫 화면에서는 움직일 때 하트·별이 뿅뿅 따라와요.
+- 디버니를 누르면 깡충 뛰고 하트가 나와요. 검색창에 쓰면 고개를 갸웃해요. (운영체제의 "애니메이션 줄이기"를 켜면 모두 멈춰요)
+- 밝게/어둡게 테마, 도트 폰트(Galmuri) + Noto Sans KR.
+
+## 🛡 지키는 약속
+
+- **저장은 내가 확인한 뒤에만.** 디버니는 기록·방식의 *초안*만 만들어요.
+- **보내기 전에 가려요.** 비밀번호·토큰·API 키·이메일·사용자 폴더 경로는 `***`로 바꿔서 Claude에 보내요(`app/agent/masking.py`).
+- **없는 걸 지어내지 않게.** 근거가 되는 기록 번호·파일·인용은 실제로 있는 것만 남겨요.
+- **하루 예산.** 디버니 전체 $1, AI 공부 $0.30(기본값). 넘으면 그날은 멈춰요. 오늘 쓴 양은 첫 화면에서 보여요.
+- **자막 원문은 저장하지 않아요.** 요약과 링크만 남기고, 안 본 영상·소식은 30일 뒤 정리돼요(★ 중요는 남음).
+
+---
+
+## 🚀 실행하기
+
+필요한 것: Docker Desktop, (로컬 개발·테스트용) Python 3.12 이상
+
+### A. Docker로 전부 (가장 간단)
 
 ```powershell
 Copy-Item .env.example .env          # 처음 한 번. JWT_SECRET을 긴 랜덤 문자열로 바꾸기
-docker compose up -d --build         # DB + 앱 실행 (마이그레이션 자동 적용)
+docker compose up -d --build         # DB + 앱 + 자동 백업 (마이그레이션 자동 적용)
 docker compose exec app python -m app.cli create-user 아이디   # 처음 한 번, 비밀번호 두 번 입력
 ```
 
-브라우저에서 http://127.0.0.1:8000 접속 → 로그인.
-
-`docker compose up -d`는 DB, 앱, 자동 백업(backup) 세 컨테이너를 띄운다.
+http://127.0.0.1:8000 → 로그인. 코드를 고친 뒤에는 `docker compose up -d --build app`.
 
 ```powershell
-docker compose logs -f app   # 앱 로그 보기
+docker compose logs -f app   # 앱 로그
 docker compose down          # 종료 (데이터는 남음)
-docker compose down -v       # 종료 + DB 데이터까지 삭제 (주의)
 ```
 
-코드를 고친 뒤에는 `docker compose up -d --build app`으로 다시 빌드한다.
-
-## 실행 방법 B: DB만 Docker, 앱은 로컬 실행 (개발용, 코드 수정 즉시 반영)
+### B. DB만 Docker, 앱은 로컬 (코드 수정 즉시 반영)
 
 ```powershell
 docker compose up -d db
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
-Copy-Item .env.example .env          # 처음 한 번
-alembic upgrade head                 # 스키마 생성·업데이트
-python -m app.cli create-user 아이디  # 처음 한 번
+alembic upgrade head
+python -m app.cli create-user 아이디
 uvicorn app.main:app --reload
 ```
 
-A와 B는 같은 DB(5433 포트)를 쓰므로 계정·기록이 공유된다. 둘을 동시에 띄우면 8000 포트가 겹치니 하나만 실행한다.
+A와 B는 같은 DB(5433 포트)를 써요. 8000 포트가 겹치니 하나만 띄워요.
 
-## 테스트
+### 설정 (`.env`)
+
+```
+ANTHROPIC_API_KEY=                # 디버니·요약·채점에 필요. 비우면 AI 기능만 꺼져요
+AGENT_MODEL=claude-haiku-5-5
+AGENT_DAILY_BUDGET_USD=1          # 디버니 하루 한도
+YOUTUBE_DIGEST=true               # 매일 오전 7시 AI 공부 자동 갱신
+YOUTUBE_DAILY_BUDGET_USD=0.3      # AI 공부 하루 한도
+YOUTUBE_KEEP_DAYS=30              # 안 본 영상·소식 보관 기간
+GITHUB_TOKEN=                     # 프로젝트 리뷰: 비공개 저장소만 필요(읽기 전용)
+STACKEXCHANGE_KEY=                # Stack Overflow 검색 한도 늘리기(선택)
+```
+
+API 키·토큰은 `.env`에만 두고 git에는 올리지 않아요. Claude Console에서도 월 사용 한도를 걸어 두는 걸 권장해요.
+
+## 🧪 테스트
 
 ```powershell
 docker compose up -d db
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-- 테스트는 `yeonseo_test` DB만 쓰고 매번 비운다. 개발 DB(`yeonseo`)는 건드리지 않는다.
-- `tests/test_search.py`에 1단계 완료 기준(실제와 비슷한 오류 10건 기록 → 모두 검색으로 찾기)이 들어 있다.
+- 테스트는 `yeonseo_test` DB만 쓰고 매번 비워요. 개발 DB는 건드리지 않아요.
+- Claude·유튜브·RSS·GitHub는 **가짜 클라이언트**로 바꿔서, 키 없이·비용 없이·네트워크 없이 돌아가요.
 
-## 백업
+## 🗂 구조
 
-`backup` 컨테이너가 앱이 켜진 뒤 약 1분 후, 그리고 24시간마다 DB를 `backups/` 폴더에 저장한다(최근 14개 보관).
-폴더·주기·보관 개수는 `.env`의 `BACKUP_DIR`, `BACKUP_INTERVAL_HOURS`, `BACKUP_KEEP`으로 바꾼다.
-PC 고장에 대비하려면 `BACKUP_DIR`을 OneDrive 같은 동기화 폴더로 지정한다(예: `C:/Users/me/OneDrive/404-yeonseo-backup`).
-백업은 Docker가 켜져 있을 때만 돈다.
-
-```powershell
-docker compose logs backup   # 백업 기록 보기
+```
+app/
+  main.py            앱 시작, 라우터 등록, 매일 07:00 AI 공부 스케줄러
+  routers/           화면·API (home, pages, approaches, study, interview, resume, project_review, agent, api)
+  services/          검색·한 번에 찾기·요약·RSS·유튜브·이력서 같은 일 처리
+  agent/             디버니: 도구 반복, 프롬프트, 마스킹, 사용량·예산, 요약·채점·제안
+  templates/         Jinja2 화면 (HTMX로 부분만 바꿈)
+  static/            app.css · app.js · agent.js · mascot.svg
+migrations/          Alembic (0001 ~ 0021)
+tests/               pytest
+docs/                계획(plan.md), 화면 목업(mockups/), 스크린샷(screens/)
 ```
 
-### 백업에서 복구
+<details>
+<summary><b>📦 백업 · 복구</b></summary>
 
-현재 DB를 백업 시점으로 되돌린다(지금 DB 내용은 사라진다). 이미지는 같은 시각의 `uploads-….tar.gz`를 `uploads/` 폴더에 풀면 된다.
+`backup` 컨테이너가 앱이 켜지고 약 1분 뒤, 그리고 24시간마다 DB와 이미지를 `backups/`에 저장해요(최근 14개).
+`.env`의 `BACKUP_DIR`, `BACKUP_INTERVAL_HOURS`, `BACKUP_KEEP`으로 바꿀 수 있어요. 동기화 폴더(OneDrive 등)로 지정하면 PC 고장에도 안전해요.
+
+복구(지금 DB 내용은 사라져요):
 
 ```powershell
 docker compose stop app backup
@@ -79,136 +147,76 @@ docker compose run --rm --entrypoint pg_restore backup -d yeonseo --no-owner /ba
 docker compose start app backup
 ```
 
-## Markdown 내보내기·가져오기
+이미지는 같은 시각의 `uploads-….tar.gz`를 `uploads/`에 풀면 돼요.
+</details>
 
-**내보내기**: 웹 화면 위쪽 **내보내기** 버튼 → 모든 기록이 Markdown 파일(zip)로 내려받아진다.
-명령으로는 `.\.venv\Scripts\python.exe -m app.cli export-md 폴더경로`.
+<details>
+<summary><b>📝 Markdown 내보내기 · 가져오기</b></summary>
 
-**가져오기(기존 메모 이관)**: 앱이 켜져 있어야 한다(API로 등록). 기본은 미리보기이고 `--apply`를 붙여야 실제로 등록한다.
+**내보내기**: 「기록」 → 전체 기록 화면의 **⬇ 내보내기** → 모든 기록이 Markdown zip으로. 명령: `python -m app.cli export-md 폴더`.
+
+**가져오기**(앱이 켜져 있어야 해요, 기본은 미리보기):
 
 ```powershell
-.\.venv\Scripts\python.exe -m app.cli import-md C:\메모폴더 --username 아이디            # 미리보기
-.\.venv\Scripts\python.exe -m app.cli import-md C:\메모폴더 --username 아이디 --apply    # 실제 등록
+.\.venv\Scripts\python.exe -m app.cli import-md 메모폴더 --username 아이디            # 미리보기
+.\.venv\Scripts\python.exe -m app.cli import-md 메모폴더 --username 아이디 --apply    # 실제 등록
 ```
 
-- 폴더를 주면 하위 폴더의 `.md` 파일까지 모두 읽는다. UTF-8과 옛날 cp949 파일 모두 읽는다.
-- 제목: 앞머리(`---` 사이 YAML)의 `title` → 첫 `# 제목` → 파일 이름 순.
-- `## 증상/문제`, `## 오류/에러/로그/Error`, `## 환경`, `## 원인`, `## 해결/해결 방법/Fix`, `## 참고/링크` 같은 제목을 알아본다.
-  모르는 제목의 섹션과 제목 없는 본문은 증상 칸에 넣는다(미리보기에 표시됨).
-- 태그: 앞머리 `tags` 또는 `태그: a, b` 줄. `--tag imported`로 모든 기록에 태그를 더 붙일 수 있다.
-- 작성일: 앞머리 `created`/`date` → 없으면 파일 수정 시각(`--no-mtime`으로 끔).
-- 상태: 앞머리 `status` → 없으면 해결 칸이 있으면 해결, 없으면 미해결.
-- 같은 제목의 기록이 이미 있으면 건너뛴다(다시 실행해도 중복 등록되지 않음). `--allow-duplicates`로 끈다.
-- 이 앱에서 내보낸 파일은 그대로 다시 가져올 수 있다.
+- `## 증상`, `## 오류`, `## 원인`, `## 해결`, `## 참고` 같은 제목을 알아봐요. 앞머리(YAML)의 `title`·`tags`·`project`·`status`·`created`도 읽어요.
+- 같은 제목이 이미 있으면 건너뛰어요. 이 앱에서 내보낸 파일은 그대로 다시 가져올 수 있어요.
+- 웹에서는 기록 작성 화면에 `.md`를 넣거나, 디버니에게 `.md`를 주면 초안으로 만들어 줘요.
+</details>
 
-## 프로젝트
+<details>
+<summary><b>🔌 Claude Code에서 내 기록 쓰기 (MCP)</b></summary>
 
-기록마다 오류가 난 **프로젝트 이름**(예: `404-yeonseo`)을 하나 적을 수 있다(선택).
-
-- 작성 화면에서 전에 쓴 이름이 자동완성된다. 목록에서 **프로젝트 필터**로 모아 보고, 검색어로도 찾을 수 있다.
-- 태그는 여러 개(기술·유형), 프로젝트는 하나(어디서 났는지)로 구분한다.
-- 가져오기: 메모 앞머리의 `project:`를 읽고, 없으면 `--project 이름`으로 한꺼번에 넣을 수 있다.
-- Claude Code(MCP)로 저장할 때는 지금 작업 중인 폴더 이름을 프로젝트로 제안한다.
-- API: `GET /api/entries?project=이름`, `GET /api/projects`.
-
-## 이미지 첨부
-
-작성·수정 화면의 "에러 화면 이미지" 칸에서 파일을 고르거나, 끌어다 놓거나, 캡처를 **Ctrl+V**로 붙여넣는다.
-
-- png·jpg·gif·webp, 장당 5MB, 기록 하나에 10장까지. 확장자가 아니라 파일 내용으로 진짜 이미지인지 확인한다.
-- 파일은 `uploads/` 폴더(Docker에서는 `/srv/uploads`)에 무작위 이름으로 저장되고, 로그인해야만 볼 수 있다.
-- 자동 백업이 `backups/uploads-날짜.tar.gz`로 함께 저장하고, 내보내기(zip)에도 `attachments/` 폴더로 들어간다.
-- 가져오기(import)는 이미지를 옮기지 않는다. 이미지는 웹 화면에서 다시 첨부한다.
-
-## 관련 기록 추천
-
-상세 화면 아래 "비슷한 기록"에 최대 5건을 보여 준다(LLM 없음).
-점수 = 오류 메시지 유사도(pg_trgm) × 2 + 제목 유사도 + 겹치는 태그 수 × 0.3, 0.3 미만은 숨긴다.
-API: `GET /api/entries/{id}/related`. MCP `get_entry` 결과에도 비슷한 기록 3건이 붙는다.
-
-## Claude Code에서 내 기록 쓰기 (MCP)
-
-`.mcp.json`에 MCP 서버 두 개가 등록돼 있다. 이 폴더에서 Claude Code를 열면 처음에 사용 승인을 묻는다.
+`.mcp.json`에 MCP 서버가 등록돼 있어요. 이 폴더에서 Claude Code를 열면 사용 승인을 물어요.
 
 | 서버 | 하는 일 |
 | --- | --- |
-| `yeonseo` | 내 기록 도구: `search_entries`(검색), `get_entry`(상세), `create_entry`(새 기록), `add_solution`(해결 추가). 앱 API를 거친다 |
-| `stackoverflow` | Stack Overflow 공식 MCP(beta). 처음 쓸 때 브라우저에서 Stack Exchange 로그인. 하루 100회 제한 |
-
-처음 한 번 설정:
+| `yeonseo` | `search_entries` · `get_entry` · `create_entry` · `add_solution` (앱 API를 거침, 저장 전 확인) |
+| `stackoverflow` | Stack Overflow 공식 MCP(beta) |
 
 ```powershell
-docker compose up -d                                                   # 앱이 켜져 있어야 한다
-.\.venv\Scripts\python.exe -m app.cli create-token 아이디 --write-env    # 토큰을 .env의 YEONSEO_API_TOKEN에 저장
+docker compose up -d
+.\.venv\Scripts\python.exe -m app.cli create-token 아이디 --write-env    # 토큰을 .env에 저장(화면에 안 나옴)
 ```
 
-그다음 Claude Code를 이 폴더에서 다시 열고 `/mcp`로 연결 상태를 확인한다.
-예: "Connection refused 내 기록에서 찾아줘", "방금 해결한 거 기록으로 저장해줘"(저장 전에 초안을 보여 주고 확인을 받는다).
+토큰은 DB에 해시로만 저장돼요. 새어 나갔다면 `revoke-token`으로 폐기하고 다시 발급해요.
+</details>
 
-토큰 관리:
+<details>
+<summary><b>🔎 검색 방식</b></summary>
 
-```powershell
-.\.venv\Scripts\python.exe -m app.cli list-tokens 아이디
-.\.venv\Scripts\python.exe -m app.cli revoke-token 아이디 토큰번호
-```
+- 검색어를 공백으로 나눈 **모든 단어**가 들어 있어야 해요(대소문자 무시). pg_trgm GIN 인덱스로 한글·영어 부분 일치.
+- 기록 랭킹: 제목 > 오류 메시지 > 본문, 보조로 tsvector 점수, 같으면 최근 수정순.
+- 첫 화면의 **한 번에 찾기**는 기록 + AI 공부 영상 + AI 소식 + 벤치마크 사전 + 문제해결 방식을 묶음별로 보여 줘요.
+- 비슷한 기록 추천: 오류 메시지 유사도 × 2 + 제목 유사도 + 겹치는 태그 수 × 0.3.
+</details>
 
-- 토큰은 DB에 해시로만 저장되고, 원문은 발급할 때 한 번만 보인다(`--write-env`면 화면에도 안 나옴).
-- `.env`는 git에 올라가지 않는다. 토큰이 새어 나갔다면 `revoke-token`으로 폐기하고 새로 발급한다.
-- `yeonseo` 서버의 Python 경로는 Windows용(`.venv/Scripts/python.exe`)이다.
-
-## 디버니 에이전트 (웹 채팅, 3단계)
-
-모든 화면 오른쪽 아래 **디버니에게 묻기** 버튼 → 오른쪽 채팅 패널. 백엔드(FastAPI)가 Claude API(기본 `claude-haiku-5-5`)를
-부르고, 우리가 정의한 도구를 서버가 실행한다.
-
-| 도구 | 하는 일 |
-| --- | --- |
-| `search_entries` | 키워드 검색(없으면 표현을 바꿔 다시 검색) |
-| `get_entry`, `find_related` | 기록 읽기, 비슷한 기록 찾기 |
-| `list_tags_projects` | 기존 태그·프로젝트 이름 확인 |
-| `draft_entry` | **초안만** 만든다. 저장은 사용자가 카드의 [저장]을 눌러야 된다(서버 확인 게이트) |
-
-설정(`.env`, 바꾼 뒤 `docker compose up -d`로 다시 시작):
-
-```
-ANTHROPIC_API_KEY=sk-ant-...      # console.anthropic.com 에서 발급(claude.ai 구독과 별도 과금)
-AGENT_MODEL=claude-haiku-5-5
-AGENT_EFFORT=medium               # low | medium | high
-AGENT_DAILY_BUDGET_USD=1          # 하루 예상 비용 한도, 넘으면 채팅 차단
-```
-
-- 보내기 전에 서버가 비밀번호·토큰·API 키·이메일·사용자 폴더 경로를 `***`로 가린다(`app/agent/masking.py`).
-- 대화는 Messages API 형식 그대로 DB에 덧붙이기만 한다(`agent_message`). 시스템 프롬프트·도구는 프롬프트 캐시로 재사용한다.
-- 요청마다 토큰과 예상 비용을 `agent_usage`에 기록한다. 패널 위쪽에 오늘 예상 비용이 보인다(실제 청구는 Claude Console 기준).
-- Claude Console에서도 월 사용 한도를 걸어 두는 것을 권장한다.
-- 테스트는 가짜 Claude로 돌아가서 API 키 없이, 비용 없이 실행된다(`tests/test_agent.py`).
-
-## 캐릭터
-
-도트 토끼 **디버니**(debug + bunny): `app/static/mascot.svg`(16×16 픽셀). 탭 아이콘, 로그인, 빈 목록 화면에 쓴다.
-에이전트 채팅 화면 목업: `docs/mockups/agent-chat.png`.
-
-## API (로그인 필요: 쿠키 또는 `Authorization: Bearer <토큰>`)
+<details>
+<summary><b>🔗 API</b> (로그인 필요: 쿠키 또는 <code>Authorization: Bearer &lt;토큰&gt;</code>)</summary>
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
 | POST | `/api/auth/login` | `{"username","password"}` → 토큰 + httpOnly 쿠키 |
-| GET | `/api/entries?q=&tag=&status=&date_from=&date_to=&sort=&limit=&offset=` | 검색·목록 |
-| POST | `/api/entries` | 기록 생성 (제목만 필수, `links`·`created_at` 선택) |
+| GET | `/api/entries?q=&tag=&project=&status=&date_from=&date_to=&sort=` | 검색·목록 |
+| POST | `/api/entries` | 기록 생성(제목만 필수) |
 | GET·PUT·DELETE | `/api/entries/{id}` | 조회·수정·삭제 |
-| GET | `/api/tags` | 태그와 기록 수 |
+| GET | `/api/entries/{id}/related` | 비슷한 기록 |
+| GET | `/api/tags`, `/api/projects` | 태그·프로젝트와 기록 수 |
 
 자동 문서: http://127.0.0.1:8000/docs
+</details>
 
-## 검색 방식
+<details>
+<summary><b>⚠ 알아 두면 좋은 것</b></summary>
 
-- 검색어를 공백으로 나눈 **모든 단어**가 기록 어딘가(본문 또는 태그 이름)에 부분 일치해야 한다(대소문자 무시).
-  pg_trgm GIN 인덱스로 한글("포트 충돌")·영어("NullPointer") 모두 처리한다.
-- 랭킹: 제목 일치 > 오류 메시지 일치 > 본문 일치, 보조로 tsvector(`simple`) 점수, 동점이면 최근 수정순.
-- 태그 필터를 여러 개 주면 모두 가진 기록만 나온다.
+- DB 주소는 `localhost` 대신 `127.0.0.1`. Windows에서 `localhost`는 IPv6를 먼저 시도해 느려질 수 있어요.
+- `alembic.ini`에는 한글을 넣지 않아요(cp949로 읽혀 오류).
+- 매일 7시 갱신은 PC와 Docker가 켜져 있을 때 돌아요. 꺼져 있었으면 켠 뒤 바로 그날 몫을 채워요.
+- 유튜브 자막은 비공식 라이브러리로 받아요. 유튜브가 잠시 막으면 남은 영상은 다음 갱신 때 다시 해요.
+- 오류 메시지를 붙여넣을 때 비밀번호·토큰은 지우고 저장해요.
+</details>
 
-## 주의
-
-- DB 주소는 `localhost` 대신 `127.0.0.1`을 쓴다. Windows에서 `localhost`는 IPv6(::1)를 먼저 시도해 연결이 2분 넘게 걸릴 수 있다.
-- `alembic.ini`에는 한글을 넣지 않는다(Windows 기본 인코딩 cp949로 읽혀 오류가 난다).
-- 오류 메시지를 붙여넣을 때 비밀번호·토큰은 지우고 저장한다.
+<div align="center"><sub>🐰 오늘은 어떤 오류야? — 디버니</sub></div>

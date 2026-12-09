@@ -1,0 +1,14 @@
+{% if q %}
+<ul class="ap-found">
+  {% for e in found %}
+  <li>
+    <span class="no">No.{{ '%03d' % e.id }}</span><span class="t">{{ e.title }}</span>
+    <button type="button" class="button small"
+            hx-post="/approaches/{{ a.id }}/entries" hx-vals='{"entry_id": {{ e.id }}}'
+            hx-select=".ap-page" hx-target=".ap-page" hx-swap="outerHTML">붙이기</button>
+  </li>
+  {% else %}
+  <li class="muted">찾은 기록이 없어요 (이미 붙인 기록은 빼고 보여요)</li>
+  {% endfor %}
+</ul>
+{% endif %}

@@ -17,6 +17,7 @@ from sqlalchemy import and_, case, func, literal_column, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import Entry, Tag
+from app.services.summary import card_summary
 
 Sort = Literal["relevance", "updated", "created"]
 MAX_TERMS = 10
@@ -43,6 +44,7 @@ class SearchHit:
     entry: Entry
     title_html: Markup
     snippet_html: Markup
+    summary: list[tuple[str, str]]
 
 
 @dataclass
@@ -107,7 +109,8 @@ def search_entries(db: Session, params: SearchParams) -> SearchResult:
 
     entries = db.scalars(stmt.limit(params.limit).offset(params.offset)).all()
     hits = [
-        SearchHit(entry=e, title_html=highlight(e.title, terms), snippet_html=make_snippet(e, terms))
+        SearchHit(entry=e, title_html=highlight(e.title, terms), snippet_html=make_snippet(e, terms),
+                  summary=card_summary(e))
         for e in entries
     ]
     return SearchResult(total=total, hits=hits)

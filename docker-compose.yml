@@ -34,6 +34,7 @@ services:
       AGENT_DAILY_BUDGET_USD: ${AGENT_DAILY_BUDGET_USD:-1}
       AGENT_STACKOVERFLOW: ${AGENT_STACKOVERFLOW:-true}
       STACKEXCHANGE_KEY: ${STACKEXCHANGE_KEY:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
     volumes:
       # 첨부 이미지: 이 PC의 ./uploads 폴더에 저장된다(로컬 실행과 같은 폴더)
       - ./uploads:/srv/uploads

@@ -1,0 +1,32 @@
+{% set s = n.summary or {} %}
+{% set short = n.state == 'ok' and n.ntype == 'other' and s.get('impact_level', 'none') == 'none' %}
+<article class="nw {% if short %}small{% endif %}" id="n-{{ n.id }}">
+  <div class="meta">
+    <span class="co">{{ n.source.company }}</span>
+    {% if n.state == 'ok' %}<span class="ty ty-{{ n.ntype }}">{{ NTYPE_LABELS.get(n.ntype, n.ntype) }}</span>{% endif %}
+    <span>· {{ KIND_LABELS.get(n.source.kind, n.source.kind) }}{% if n.published_at %} · {{ n.published_at | kst('%m/%d') }}{% endif %}</span>
+    <div class="st-btns">
+      <button type="button" class="{% if n.status == 'read' %}on{% endif %}" hx-post="/study/news/{{ n.id }}/read"
+              hx-target="#n-{{ n.id }}" hx-swap="outerHTML">{% if n.status == 'read' %}✓ 읽음{% else %}읽음{% endif %}</button>
+      <button type="button" class="{% if n.starred %}on{% endif %}" hx-post="/study/news/{{ n.id }}/star"
+              hx-target="#n-{{ n.id }}" hx-swap="outerHTML">★ 중요</button>
+    </div>
+  </div>
+  <h3>{% if n.url %}<a href="{{ n.url }}" target="_blank" rel="noopener noreferrer">{{ n.title }}</a>{% else %}{{ n.title }}{% endif %}</h3>
+  {% if n.state == 'ok' and not short %}
+    {% if s.get('points') %}<ul class="pts">{% for p in s.points %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+    {% if s.get('impact_level') in ('high', 'low') and s.get('impact') %}
+    <div class="me {{ s.impact_level }}">🧩 내 프로젝트: {{ s.impact }}</div>
+    {% endif %}
+    {% if s.get('models') or s.get('terms') %}
+    <div class="links">연결
+      {% for m in s.get('models', []) %}
+        {% if m.lower() in models %}<a href="/study/models/{{ models[m.lower()] }}">{{ m }} 노트</a>
+        {% else %}<form method="post" action="/study/models/quick" class="inline"><input type="hidden" name="name" value="{{ m }}"><button class="chip-btn">+ {{ m }}</button></form>{% endif %}
+      {% endfor %}
+      {% for t in s.get('terms', []) %}<a href="/study/terms?q={{ t | urlencode }}">{{ t }}</a>{% endfor %}
+    </div>
+    {% endif %}
+  {% elif n.state == 'pending' %}<p class="muted state">정리 기다리는 중 (다음 갱신 때)</p>
+  {% elif n.state == 'error' %}<p class="muted state">{{ n.error }}</p>{% endif %}
+</article>

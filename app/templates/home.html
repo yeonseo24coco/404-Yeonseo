@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}404 Yeonseo{% endblock %}
+{% block container_class %}home-page{% endblock %}
+{% block content %}
+<section class="hm-hero">
+  <div class="hm-buddy" data-buddy data-lines='{{ lines | tojson | forceescape }}'>
+    <div class="hm-sparks" aria-hidden="true"><span class="sp sp1"><svg viewBox="0 0 5 5" shape-rendering="crispEdges"><rect x="2" y="0" width="1" height="5"/><rect x="0" y="2" width="5" height="1"/><rect x="1" y="1" width="3" height="3" opacity=".55"/></svg></span><span class="sp sp2"><svg viewBox="0 0 5 5" shape-rendering="crispEdges"><rect x="2" y="0" width="1" height="5"/><rect x="0" y="2" width="5" height="1"/><rect x="1" y="1" width="3" height="3" opacity=".55"/></svg></span><span class="sp sp3"><svg viewBox="0 0 5 5" shape-rendering="crispEdges"><rect x="2" y="0" width="1" height="5"/><rect x="0" y="2" width="5" height="1"/><rect x="1" y="1" width="3" height="3" opacity=".55"/></svg></span><span class="sp sp4"><svg viewBox="0 0 5 5" shape-rendering="crispEdges"><rect x="2" y="0" width="1" height="5"/><rect x="0" y="2" width="5" height="1"/><rect x="1" y="1" width="3" height="3" opacity=".55"/></svg></span><span class="sp sp5"><svg viewBox="0 0 5 5" shape-rendering="crispEdges"><rect x="2" y="0" width="1" height="5"/><rect x="0" y="2" width="5" height="1"/><rect x="1" y="1" width="3" height="3" opacity=".55"/></svg></span><span class="sp sp6"><svg viewBox="0 0 5 5" shape-rendering="crispEdges"><rect x="2" y="0" width="1" height="5"/><rect x="0" y="2" width="5" height="1"/><rect x="1" y="1" width="3" height="3" opacity=".55"/></svg></span><span class="sp sp7"><svg viewBox="0 0 5 5" shape-rendering="crispEdges"><rect x="2" y="0" width="1" height="5"/><rect x="0" y="2" width="5" height="1"/><rect x="1" y="1" width="3" height="3" opacity=".55"/></svg></span><span class="sp sp8"><svg viewBox="0 0 5 5" shape-rendering="crispEdges"><rect x="2" y="0" width="1" height="5"/><rect x="0" y="2" width="5" height="1"/><rect x="1" y="1" width="3" height="3" opacity=".55"/></svg></span></div>
+    <button type="button" class="hm-mascot" data-buddy-pet aria-label="디버니 쓰다듬기">{% include "_mascot_live.html" %}</button>
+    <div class="hm-bubble" data-buddy-say aria-live="polite">{{ lines[0] }}</div>
+  </div>
+  <h1>무엇이 막혔나요?</h1>
+  <form class="hm-search" method="get" action="/search" role="search">
+    <span class="ico" aria-hidden="true">⌕</span>
+    <input id="home-q" name="q" type="search" autocomplete="off" autofocus
+           placeholder="기록·영상·소식·용어·방식을 한 번에 찾기 (예: Connection refused)">
+    <button type="submit" class="button primary small">찾기</button>
+    <button type="button" class="button small ask" data-ask-debunny data-ask-from="#home-q">🐰 디버니에게 묻기</button>
+  </form>
+  {% if tags %}
+  <div class="hm-chips">
+    {% for t in tags %}<a class="chip" href="/entries?tag={{ t | urlencode }}">{{ t }}</a>{% endfor %}
+  </div>
+  {% endif %}
+</section>
+
+<section class="hm-stats">
+  <a class="hm-stat" href="/entries">
+    <div class="lab">🗂 기록</div><div class="big">{{ s.entries }}</div>
+    <div class="s">{% if s.unresolved %}미해결 {{ s.unresolved }}{% else %}모두 해결{% endif %}</div>
+  </a>
+  <a class="hm-stat" href="/study">
+    <div class="lab">📺 볼 영상</div><div class="big">{{ s.videos_todo }}</div>
+    <div class="s">안 읽은 소식 {{ s.news_todo }}</div>
+  </a>
+  <a class="hm-stat" href="/interview/questions">
+    <div class="lab">🎯 면접 답</div><div class="big">{{ s.answered }}<small>/{{ s.questions }}</small></div>
+    <div class="s">대표 사례(STAR) {{ s.starred }}</div>
+  </a>
+  <a class="hm-stat" href="/approaches">
+    {% if s.suggestions %}
+    <div class="lab">🧩 방식 제안</div><div class="big">{{ s.suggestions }}</div><div class="s">저장 대기 · 방식 {{ s.approaches }}개</div>
+    {% else %}
+    <div class="lab">🧩 문제해결 방식</div><div class="big">{{ s.approaches }}</div><div class="s">디버니 제안 받기 →</div>
+    {% endif %}
+  </a>
+</section>
+
+<section class="hm-cols">
+  <div class="hm-card">
+    <div class="lab">🕘 최근 활동<a href="/entries">기록 →</a></div>
+    {% if recent %}
+    <ul class="hm-rows">
+      {% for r in recent %}
+      <li><span class="k {{ r.cls }}">{{ r.kind }}</span><a href="{{ r.url }}">{{ r.title }}</a><span class="n">{{ r.at | kst('%m/%d') }}</span></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="muted">아직 활동이 없어요. <a href="/entries/new">첫 기록을 남겨 볼까요?</a></p>{% endif %}
+  </div>
+
+  <div class="hm-card hm-usage">
+    <div class="lab">🐰 오늘 디버니 사용량</div>
+    <div class="big">${{ '%.3f' % usage.cost }}<small>/ 하루 예산 ${{ '%.2f' % budget }}</small></div>
+    <div class="bar"><i style="width: {{ '%.1f' % pct }}%"></i></div>
+    <div class="s">호출 {{ usage.calls }}번 · 입력 {{ '{:,}'.format(usage.input_tokens) }} 토큰 · 출력 {{ '{:,}'.format(usage.output_tokens) }} 토큰</div>
+    {% if usage.by_feature %}
+    <div class="feat">
+      {% for name, cost, n in usage.by_feature %}<span>{{ name }} <i>{{ n }}번</i></span><span>${{ '%.4f' % cost }}</span>{% endfor %}
+    </div>
+    {% else %}<p class="muted s">오늘은 아직 쓰지 않았어요.</p>{% endif %}
+  </div>
+</section>
+{% endblock %}

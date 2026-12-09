@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}AI 공부 · 404 Yeonseo{% endblock %}
+{% block container_class %}ap-container{% endblock %}
+{% block content %}
+{% include "_study_tabs.html" %}
+
+{% if running %}{% include "_study_running.html" %}
+{% elif last %}
+<p class="st-last">마지막 갱신 {{ last.started_at | kst('%m/%d %H:%M') }} · 새 영상 {{ last.new_videos }} · 요약 {{ last.summarized }}{% if last.failed %} · 실패 {{ last.failed }}{% endif %}{% if last.pruned %} · 지난 영상 {{ last.pruned }}개 정리{% endif %}{% if last.message %} · <span class="warn">{{ last.message }}</span>{% endif %}</p>
+{% endif %}
+{% if not has_key %}<p class="error">Claude API 키가 없어 요약을 만들 수 없어요. .env에 ANTHROPIC_API_KEY를 넣어 주세요.</p>{% endif %}
+
+<div class="st-cols">
+  <aside class="st-side">
+    {% include "_study_week.html" %}
+    <div class="st-box">
+      <div class="lab">단계</div>
+      <div class="st-flt">
+        <a class="{% if not stage %}on{% endif %}" href="/study?status={{ status }}">전체<span>{{ counts.all }}</span></a>
+        {% for key, label in STAGES %}
+        <a class="{% if stage == key %}on{% endif %}" href="/study?stage={{ key }}&status={{ status }}">{{ label }}<span>{{ counts.stage.get(key, 0) }}</span></a>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="st-box">
+      <div class="lab">상태</div>
+      <div class="st-flt">
+        {% for key, label in STATUSES %}
+        <a class="{% if status == key %}on{% endif %}" href="/study?status={{ key }}{% if stage %}&stage={{ stage }}{% endif %}">{{ label }}<span>{{ counts[key] }}</span></a>
+        {% endfor %}
+        <a class="{% if status == 'all' %}on{% endif %}" href="/study?status=all{% if stage %}&stage={{ stage }}{% endif %}">모두<span>{{ counts.all }}</span></a>
+      </div>
+    </div>
+  </aside>
+
+  <div class="st-feed">
+    {% if term %}<p class="st-term">용어 <b>{{ term }}</b>가 나온 영상 <a href="/study?status={{ status }}">✕ 지우기</a></p>{% endif %}
+    {% for label, items in days %}
+    <div class="st-day">{{ label }}</div>
+    {% for v in items %}{% include "_study_card.html" %}{% endfor %}
+    {% else %}
+    <div class="st-empty">
+      <img class="mascot" src="/static/mascot.svg" alt="" width="56" height="56">
+      {% if counts.all == 0 %}
+      <p>아직 영상이 없어요. 매일 오전 {{ hour }}시에 채널 {{ channels }}곳을 확인해요.<br>바로 보고 싶으면 <b>지금 갱신</b>을 눌러 주세요. 처음엔 채널마다 최근 1주일 영상 2개씩 가져와요.</p>
+      {% else %}<p>이 조건에 맞는 영상이 없어요.</p>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -23,6 +23,7 @@ from app.services.attachments import (
 )
 from app.schemas import EntryIn
 from app.security import require_page_user
+from app.services import approaches as ap_svc
 from app.services import entries as svc
 from app.services.links import links_to_text, parse_links_text
 from app.services.markdown_io import export_zip_bytes
@@ -113,12 +114,6 @@ def _list_response(request: Request, db: Session, mode: str):
     context["is_htmx"] = bool(request.headers.get("hx-request"))
     template = "_results.html" if context["is_htmx"] else "list.html"
     return templates.TemplateResponse(request, template, context)
-
-
-@router.get("/", response_class=HTMLResponse)
-def index(request: Request, db: Session = Depends(get_db)):
-    """첫 화면: 검색창 + 최근(또는 검색 상위) 10개."""
-    return _list_response(request, db, "home")
 
 
 @router.get("/entries", response_class=HTMLResponse)
@@ -283,11 +278,19 @@ async def new_entry_submit(request: Request, db: Session = Depends(get_db), user
     return RedirectResponse(f"/entries/{entry.id}", status_code=status.HTTP_303_SEE_OTHER)
 
 
+def _approach_box(db: Session, entry) -> dict:
+    """기록 화면의 '문제해결 방식' 칸에 필요한 값."""
+    linked = ap_svc.for_entry(db, entry.id)
+    ids = {a.id for a in linked}
+    return {"linked": linked, "choices": [a for a in ap_svc.all_approaches(db) if a.id not in ids],
+            "DISCOVERIES": ap_svc.DISCOVERIES}
+
+
 @router.get("/entries/{entry_id}", response_class=HTMLResponse)
 def entry_detail(request: Request, entry_id: int, db: Session = Depends(get_db)):
     entry = _get_or_404(db, entry_id)
     return templates.TemplateResponse(
-        request, "detail.html", {"entry": entry, "related": related_entries(db, entry)}
+        request, "detail.html", {"entry": entry, "related": related_entries(db, entry), **_approach_box(db, entry)}
     )
 
 

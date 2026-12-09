@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}프로젝트 리뷰 · 면접 노트 · 404 Yeonseo{% endblock %}
+{% block content %}
+{% include "_interview_tabs.html" %}
+<section class="hero iv-hero rv-hero">
+  <div class="eyebrow">면접 노트 · 프로젝트 리뷰</div>
+  <h1>디버니가 보는 <span class="accent">내 GitHub 프로젝트</span></h1>
+  <p class="muted">저장소 주소를 넣으면 README·파일 구조·설정 파일·최근 커밋을 훑어보고 좋은 점, 아쉬운 점, 추가하면 좋을 것, 면접 예상 질문을 정리해 줘요.
+    항목마다 근거 파일이 붙어요.</p>
+  <form class="rv-form" hx-post="/interview/review" hx-target="#review-card" hx-indicator="#rv-loading" hx-disabled-elt="find button">
+    <input name="repo" value="{{ repo_input }}" required placeholder="github.com/owner/repo 또는 owner/repo">
+    <input name="focus" value="{{ focus_input }}" maxlength="300" placeholder="내 담당 영역(팀 프로젝트면) — 예: 관리자·운영·통합">
+    <button type="submit" class="button primary"><img src="/static/mascot.svg" alt="" width="18" height="18"> 리뷰받기</button>
+  </form>
+  <p class="htmx-indicator rv-loading" id="rv-loading">🐰 디버니가 저장소를 훑어보는 중… (10~30초)</p>
+  <p class="muted rv-hint">공개 저장소는 바로 돼요(시간당 약 4번). 비공개 저장소는 .env에 GITHUB_TOKEN(읽기 전용)을 넣어 주세요. 한 번에 약 $0.005.</p>
+</section>
+<div class="rv-layout">
+  <div id="review-card">{% include "_review_card.html" %}</div>
+  {% include "_review_history.html" %}
+</div>
+{% endblock %}

@@ -1,0 +1,16 @@
+<div class="st-head">
+  <div>
+    <h1>AI 공부</h1>
+    <div class="sub">매일 오전 {{ hour or 7 }}시, 영상과 AI 회사 공식 소식을 디버니가 정리해요{% if counts %} · 볼 것 <b>{{ counts.todo }}</b>{% endif %}</div>
+  </div>
+  <div class="st-head-actions">
+    <form method="post" action="/study/refresh" class="inline"><button type="submit" class="button ghost small">지금 갱신</button></form>
+  </div>
+</div>
+<nav class="st-tabs" aria-label="AI 공부">
+  <a href="/study" class="{% if tab == 'feed' %}on{% endif %}">오늘의 요약</a>
+  <a href="/study/news" class="{% if tab == 'news' %}on{% endif %}">AI 소식</a>
+  <a href="/study/models" class="{% if tab == 'models' %}on{% endif %}">모델 노트</a>
+  <a href="/study/terms" class="{% if tab == 'terms' %}on{% endif %}">벤치마크 사전</a>
+  <a href="/study/channels" class="{% if tab == 'channels' %}on{% endif %}">채널 · 소식처</a>
+</nav>

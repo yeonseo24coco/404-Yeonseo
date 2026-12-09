@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}{{ m.name }} · 모델 노트 · 404 Yeonseo{% endblock %}
+{% block container_class %}ap-container{% endblock %}
+{% block content %}
+{% include "_study_tabs.html" %}
+<a class="ap-back" href="/study/models">← 모델 노트</a>
+<article class="ap-doc st-model">
+  <div class="crumb">{{ m.vendor or '만든 곳 미입력' }}{% if m.released %} · {{ m.released }}{% endif %}
+    <div class="tools"><a class="button ghost small" href="/study/models/{{ m.id }}/edit">수정</a></div>
+  </div>
+  <h2>{{ m.name }}</h2>
+  {% if term and term.explain %}<p class="lead muted">{{ term.explain }}{% if term.source == 'ai' %} <span class="src">디버니 초안</span>{% endif %}</p>{% endif %}
+
+  <div class="ap-result">
+    <div class="box"><div class="k">내가 쓸 곳</div>
+      <div class="v">{% if m.my_use %}{{ m.my_use }}{% else %}<span class="muted">"나는 이 모델을 어디에 쓸 것인가"를 적어 보세요</span>{% endif %}</div></div>
+  </div>
+  {% for field, label in [('strengths', '잘하는 일'), ('benchmarks', '벤치마크 (점수 · 출처 · 날짜)'), ('price', '가격'), ('links', '참고 링크')] %}
+  {% if m[field] %}<h4>{{ label }}</h4><div class="md">{{ m[field] | markdown }}</div>{% endif %}
+  {% endfor %}
+  {% if not (m.strengths or m.benchmarks or m.price) %}
+  <p class="muted">잘하는 일, 벤치마크, 가격이 비어 있어요. <a href="/study/models/{{ m.id }}/edit">채우기</a> · 벤치마크는 회사 발표만 믿지 말고 출처와 날짜를 같이 적어 두세요.</p>
+  {% endif %}
+
+  <h4>이 모델이 나온 영상</h4>
+  {% if videos %}
+  <ul class="st-mvids">
+    {% for v in videos %}
+    <li><a href="{{ v.url }}" target="_blank" rel="noopener noreferrer">{{ v.title }}</a> <span class="muted">{{ v.channel.name }} · {{ v.published_at | kst('%m/%d') }}</span>
+      {% if v.summary.points %}<div class="muted st-small">{{ v.summary.points[0] }}</div>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted">아직 없어요. 요약의 '나오는 용어'나 제목에 이 이름이 나오면 여기에 모여요.</p>{% endif %}
+
+  <div class="ap-foot">
+    <span></span>
+    <form method="post" action="/study/models/{{ m.id }}/delete" class="inline" onsubmit="return confirm('이 모델 노트를 지울까요?');">
+      <button type="submit" class="button ghost small danger-text">삭제</button>
+    </form>
+  </div>
+</article>
+{% endblock %}

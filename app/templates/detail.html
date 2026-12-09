@@ -50,6 +50,8 @@
   </section>
   {% endif %}
 
+  {% include "_entry_approaches.html" %}
+
   <div class="actions">
     <a class="button primary" href="/entries/{{ entry.id }}/edit">수정</a>
     <form method="post" action="/entries/{{ entry.id }}/star" class="inline">

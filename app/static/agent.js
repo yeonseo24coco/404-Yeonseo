@@ -55,6 +55,17 @@
     }
   }
   fab.addEventListener("click", function () { setOpen(true); });
+  // 검색창의 "디버니에게 묻기": 적은 말을 채팅 입력칸에 옮기고 패널을 연다(보내기는 직접)
+  document.addEventListener("click", function (ev) {
+    var btn = ev.target.closest("[data-ask-debunny]");
+    if (!btn) return;
+    var src = btn.getAttribute("data-ask-from");
+    var field = src ? document.querySelector(src) : null;
+    var text = field ? field.value.trim() : "";
+    setOpen(true);
+    if (text) input.value = "이 오류(또는 궁금한 것)를 내 기록에서 먼저 찾아 줘: " + text;
+    setTimeout(function () { input.focus(); }, 60);
+  });
   panel.querySelector("[data-chat-close]").addEventListener("click", function () { setOpen(false); });
   var SKIP_KEY = "debunny-closed-conversation";
   function resetConversation() {

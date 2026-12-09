@@ -51,7 +51,7 @@ def estimate_cost(model: str, u: TokenUsage) -> Decimal:
     return Decimal(str(round(usd, 6)))
 
 
-def record_usage(db: Session, conversation_id: int | None, model: str, u: TokenUsage) -> Decimal:
+def record_usage(db: Session, conversation_id: int | None, model: str, u: TokenUsage, feature: str = "") -> Decimal:
     cost = estimate_cost(model, u)
     db.add(
         AgentUsage(
@@ -62,6 +62,7 @@ def record_usage(db: Session, conversation_id: int | None, model: str, u: TokenU
             cache_write_tokens=u.cache_write_tokens,
             cache_read_tokens=u.cache_read_tokens,
             cost_usd=cost,
+            feature=feature or ("chat" if conversation_id else ""),
         )
     )
     db.commit()
@@ -81,3 +82,35 @@ def spent_today(db: Session, now: datetime | None = None) -> Decimal:
         )
     )
     return Decimal(total or 0)
+
+
+FEATURE_LABELS = {
+    "chat": "채팅", "grade": "답 채점", "review": "프로젝트 리뷰", "study": "영상 요약", "news": "소식 정리",
+    "terms": "용어 설명", "note": "내 정리 확인", "suggest": "방식 제안", "": "이전 기록(구분 없음)",
+}
+
+
+@dataclass
+class DayUsage:
+    calls: int
+    input_tokens: int
+    output_tokens: int
+    cache_read_tokens: int
+    cost: Decimal
+    by_feature: list[tuple[str, Decimal, int]]  # (이름, 비용, 호출 수) 비용 큰 순
+
+
+def today_usage(db: Session, now: datetime | None = None) -> DayUsage:
+    """오늘(한국 시간) 디버니 사용량. 기능별 나눔은 0021 이후 기록부터 정확하다."""
+    start = _today_start_utc(now)
+    in_day = (AgentUsage.created_at >= start, AgentUsage.created_at < start + timedelta(days=1))
+    row = db.execute(select(func.count(), func.coalesce(func.sum(AgentUsage.input_tokens), 0),
+                            func.coalesce(func.sum(AgentUsage.output_tokens), 0),
+                            func.coalesce(func.sum(AgentUsage.cache_read_tokens), 0),
+                            func.coalesce(func.sum(AgentUsage.cost_usd), 0)).where(*in_day)).one()
+    feats = db.execute(select(AgentUsage.feature, func.sum(AgentUsage.cost_usd), func.count())
+                       .where(*in_day).group_by(AgentUsage.feature)).all()
+    by = sorted(((FEATURE_LABELS.get(f, f), Decimal(c or 0), n) for f, c, n in feats), key=lambda x: -x[1])
+    return DayUsage(calls=row[0], input_tokens=int(row[1]), output_tokens=int(row[2]),
+                    cache_read_tokens=int(row[3]), cost=Decimal(row[4] or 0), by_feature=by)
+

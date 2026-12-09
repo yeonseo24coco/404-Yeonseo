@@ -1,0 +1,6 @@
+<div class="st-box st-week" id="study-week"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <div class="lab">이번 주 공부</div>
+  <div class="num">{{ week.watched }}<small>/ {{ week.total }}개 봤음</small></div>
+  <div class="bar"><i style="width: {{ week.percent }}%"></i></div>
+  <div class="s">내 말로 정리 {{ week.noted }}개 · 디버니 확인 {{ week.checked }}개</div>
+</div>

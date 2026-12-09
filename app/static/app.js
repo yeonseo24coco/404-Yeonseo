@@ -207,3 +207,85 @@
   document.addEventListener("htmx:afterSettle", function (e) { growAll(e.target); });
   window.addEventListener("beforeprint", function () { growAll(); });
 })();
+// 첫 화면 디버니: 말풍선을 돌아가며 보여 주고, 누르면 깡충, 검색창에 쓰면 귀를 쫑긋한다
+(function () {
+  var buddy = document.querySelector("[data-buddy]");
+  if (!buddy) return;
+  var say = buddy.querySelector("[data-buddy-say]");
+  var pet = buddy.querySelector("[data-buddy-pet]");
+  var lines = [];
+  try { lines = JSON.parse(buddy.getAttribute("data-lines") || "[]"); } catch (e) { lines = []; }
+  var i = 0, typingTimer = null;
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function show(text) {
+    say.classList.remove("in");
+    void say.offsetWidth; // 애니메이션 다시 시작
+    say.textContent = text;
+    say.classList.add("in");
+  }
+  function next() {
+    if (lines.length < 2) return;
+    i = (i + 1) % lines.length;
+    show(lines[i]);
+  }
+  if (!reduce) setInterval(function () { if (!buddy.classList.contains("typing")) next(); }, 7000);
+
+  pet.addEventListener("click", function () {
+    buddy.classList.remove("hop");
+    void buddy.offsetWidth;
+    buddy.classList.add("hop");
+    next();
+    if (!reduce) for (var h = 0; h < 3; h++) {
+      var heart = document.createElement("span");
+      heart.className = "hm-heart";
+      heart.textContent = "♥";
+      heart.style.setProperty("--dx", ((h - 1) * 22 + Math.round(Math.random() * 10 - 5)) + "px");
+      heart.style.animationDelay = (h * 0.08) + "s";
+      buddy.appendChild(heart);
+      heart.addEventListener("animationend", function () { this.remove(); });
+    }
+  });
+  buddy.addEventListener("animationend", function (ev) {
+    if (ev.animationName === "buddy-hop") buddy.classList.remove("hop");
+  });
+
+  var q = document.querySelector("#home-q");
+  if (q) q.addEventListener("input", function () {
+    buddy.classList.add("typing");
+    if (q.value.trim()) show("오, 같이 찾아볼게!");
+    clearTimeout(typingTimer);
+    typingTimer = setTimeout(function () {
+      buddy.classList.remove("typing");
+      if (q.value.trim()) show("엔터 누르면 기록·영상·소식까지 다 찾아볼게");
+    }, 1200);
+  });
+})();
+
+// 첫 화면: 마우스를 따라 작은 하트·별이 뿅뿅 (너무 많지 않게 간격을 두고, 동시에 최대 14개)
+(function () {
+  if (!document.querySelector("[data-buddy]")) return;
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (window.matchMedia && !window.matchMedia("(pointer: fine)").matches) return; // 터치 화면은 끈다
+  var COLORS = ["#ff5c96", "#ff9cc2", "#ffc94d", "#b9a8ff", "#8fd6ff"];
+  var SHAPES = ["♥", "♥", "✦"];
+  var last = 0, lx = 0, ly = 0, alive = 0;
+  document.addEventListener("pointermove", function (ev) {
+    var now = performance.now();
+    var dx = ev.clientX - lx, dy = ev.clientY - ly;
+    if (now - last < 55 || dx * dx + dy * dy < 196 || alive >= 14) return; // 55ms, 14px 이상 움직였을 때만
+    if (ev.target.closest("input, textarea, [data-chat-panel]")) return; // 글 쓰는 곳에서는 안 나온다
+    last = now; lx = ev.clientX; ly = ev.clientY;
+    var s = document.createElement("span");
+    s.className = "cursor-spark";
+    s.textContent = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+    s.style.left = ev.clientX + "px";
+    s.style.top = ev.clientY + "px";
+    s.style.color = COLORS[Math.floor(Math.random() * COLORS.length)];
+    s.style.setProperty("--dx", (Math.random() * 24 - 12).toFixed(0) + "px");
+    s.style.fontSize = (9 + Math.random() * 7).toFixed(0) + "px";
+    document.body.appendChild(s);
+    alive++;
+    s.addEventListener("animationend", function () { s.remove(); alive--; });
+  }, { passive: true });
+})();

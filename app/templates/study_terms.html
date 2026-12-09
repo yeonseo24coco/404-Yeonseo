@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}벤치마크 사전 · AI 공부 · 404 Yeonseo{% endblock %}
+{% block container_class %}ap-container{% endblock %}
+{% block content %}
+{% include "_study_tabs.html" %}
+{% if message %}<p class="st-msg">{{ message }}</p>{% endif %}
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+<div class="st-cols">
+  <aside class="st-side">
+    <div class="st-box">
+      <div class="lab">종류</div>
+      <div class="st-flt">
+        <a class="{% if not kind %}on{% endif %}" href="/study/terms">전체<span>{{ tcounts.all }}</span></a>
+        {% for key, label in TERM_KINDS %}
+        <a class="{% if kind == key %}on{% endif %}" href="/study/terms?kind={{ key }}">{{ label }}<span>{{ tcounts.kind.get(key, 0) }}</span></a>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="st-box">
+      <div class="lab">새 용어</div>
+      {% if tcounts.pending %}
+      <p class="st-small">영상 요약에서 아직 설명 안 한 용어가 <b>{{ tcounts.pending }}</b>개 있어요. 갱신 때 자동으로 채워지고, 지금 바로 할 수도 있어요.</p>
+      <form method="post" action="/study/terms/explain" hx-disabled-elt="find button">
+        <button type="submit" class="button small">🐰 디버니가 설명하기</button>
+      </form>
+      {% else %}<p class="st-small">모든 용어에 설명이 있어요.</p>{% endif %}
+    </div>
+  </aside>
+
+  <div class="st-feed">
+    <form class="st-search" method="get" action="/study/terms">
+      {% if kind %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
+      <input type="search" name="q" value="{{ q }}" placeholder="용어나 설명으로 찾기 (예: SWE-bench, RAG)">
+    </form>
+    {% for t in terms %}
+    {% set vids = tv.get(t.name.lower(), []) %}
+    <article class="st-term-card" id="t-{{ t.id }}">
+      <div class="top">
+        <h3>{{ t.name }}</h3>
+        <span class="kind k-{{ t.kind }}">{{ TERM_KIND_LABELS.get(t.kind, t.kind) }}</span>
+        {% if t.source == 'ai' %}<span class="src" title="디버니가 쓴 설명이에요. 틀리면 고쳐 주세요">디버니 초안</span>{% endif %}
+        <div class="acts">
+          {% if t.kind == 'model' %}
+            {% if t.name.lower() in models %}<span class="muted">모델 노트 있음</span>
+            {% else %}<form method="post" action="/study/terms/{{ t.id }}/to-model" class="inline"><button class="button ghost small">+ 모델 노트</button></form>{% endif %}
+          {% endif %}
+          <form method="post" action="/study/terms/{{ t.id }}/delete" class="inline" onsubmit="return confirm('{{ t.name }} 항목을 지울까요?');"><button class="icon-x" title="지우기" aria-label="지우기">✕</button></form>
+        </div>
+      </div>
+      <p class="ex">{{ t.explain or '설명이 아직 없어요.' }}</p>
+      {% if t.caveat %}<p class="cv">⚠ {{ t.caveat }}</p>{% endif %}
+      <details class="edit">
+        <summary>내 메모 · 설명 고치기</summary>
+        <label>종류
+          <select name="value" hx-post="/study/terms/{{ t.id }}/field" hx-vals='{"field": "kind"}' hx-trigger="change"
+                  hx-target="next .save-state">
+            {% for key, label in TERM_KINDS %}<option value="{{ key }}" {% if t.kind == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+          <span class="save-state"></span>
+        </label>
+        {% for field, label in [('my_note', '내 메모 (내 말로)'), ('explain', '설명'), ('caveat', '한계·주의')] %}
+        <label>{{ label }}
+          <textarea name="value" rows="2" hx-post="/study/terms/{{ t.id }}/field" hx-vals='{"field": "{{ field }}"}'
+                    hx-trigger="input changed delay:800ms, blur changed" hx-target="next .save-state">{{ t[field] }}</textarea>
+          <span class="save-state"></span>
+        </label>
+        {% endfor %}
+      </details>
+      {% if t.my_note %}<p class="mine-note">✎ {{ t.my_note }}</p>{% endif %}
+      {% if vids %}<div class="vids">나온 영상 {{ vids | length }}개 ·
+        <a href="/study?status=all&term={{ t.name | urlencode }}">{{ vids[0].title | truncate(50) }}{% if vids | length > 1 %} 외{% endif %}</a></div>{% endif %}
+    </article>
+    {% else %}
+    <div class="st-empty"><p>{% if q or kind %}조건에 맞는 용어가 없어요.{% else %}아직 용어가 없어요. 영상이 요약되면 '나오는 용어'가 여기에 모여요.{% endif %}</p></div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
