@@ -102,7 +102,7 @@ def _check_budget(db, settings: Settings, study_spent: float) -> None:
         raise StudyAIError(f"오늘 디버니 예산(${settings.agent_daily_budget_usd:.2f})을 다 썼어요.")
 
 
-def _call(db, client, settings: Settings, system: str, body: str, schema: dict, max_tokens: int):
+def _call(db, client, settings: Settings, system: str, body: str, schema: dict, max_tokens: int, feature: str = "study"):
     if client is None:
         raise StudyAIError("Claude API 키가 없어요. .env에 ANTHROPIC_API_KEY를 넣어 주세요.")
     try:
@@ -113,7 +113,7 @@ def _call(db, client, settings: Settings, system: str, body: str, schema: dict, 
         )
     except anthropic.APIError as exc:
         raise StudyAIError("요청이 실패했어요. 잠시 뒤 다시 해 주세요.") from exc
-    cost = float(record_usage(db, None, settings.agent_model, TokenUsage.from_api(resp.usage)))
+    cost = float(record_usage(db, None, settings.agent_model, TokenUsage.from_api(resp.usage), feature))
     if resp.stop_reason in ("refusal", "max_tokens"):
         raise StudyAIError("결과를 만들지 못했어요.")
     text = "".join(getattr(b, "text", "") for b in resp.content if getattr(b, "type", "") == "text")
@@ -146,7 +146,7 @@ def check_note(db, client, settings: Settings, *, title: str, summary: dict, not
     masked = mask_secrets(note.strip()).text
     points = "\n".join(f"- {p}" for p in summary.get("points", []))
     body = f"제목: {title}\n디버니 요약:\n{points or '(요약 없음)'}\n<note>\n{masked}\n</note>"
-    text, cost = _call(db, client, settings, NOTE_PROMPT, body, NOTE_SCHEMA, 1200)
+    text, cost = _call(db, client, settings, NOTE_PROMPT, body, NOTE_SCHEMA, 1200, "note")
     try:
         fb = NoteFeedback(**json.loads(text))
     except (json.JSONDecodeError, ValidationError, TypeError) as exc:
@@ -194,7 +194,7 @@ def explain_terms(db, client, settings: Settings, *, items: list[dict], study_sp
         return AIResult(data={"items": []}, cost_usd=0.0)
     _check_budget(db, settings, study_spent)
     body = "<terms>\n" + json.dumps(items, ensure_ascii=False) + "\n</terms>"
-    text, cost = _call(db, client, settings, TERMS_PROMPT, body, TERMS_SCHEMA, 4000)
+    text, cost = _call(db, client, settings, TERMS_PROMPT, body, TERMS_SCHEMA, 4000, "terms")
     try:
         raw = json.loads(text).get("items", [])
         parsed = [TermItem(**r) for r in raw]
@@ -258,7 +258,7 @@ def summarize_news(db, client, settings: Settings, *, company: str, source: str,
     body = (f"<item>\n회사: {company}\n출처: {source} ({kind})\n"
             + (f"분류: {categories}\n" if categories else "")
             + f"제목: {title}\n본문:\n{mask_secrets(text).text or '(본문 없음, 제목뿐)'}\n</item>")
-    text_out, cost = _call(db, client, settings, NEWS_PROMPT.replace("{stack}", stack), body, NEWS_SCHEMA, 1200)
+    text_out, cost = _call(db, client, settings, NEWS_PROMPT.replace("{stack}", stack), body, NEWS_SCHEMA, 1200, "news")
     try:
         s = NewsSummary(**json.loads(text_out))
     except (json.JSONDecodeError, ValidationError, TypeError) as exc:

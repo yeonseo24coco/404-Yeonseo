@@ -116,12 +116,6 @@ def _list_response(request: Request, db: Session, mode: str):
     return templates.TemplateResponse(request, template, context)
 
 
-@router.get("/", response_class=HTMLResponse)
-def index(request: Request, db: Session = Depends(get_db)):
-    """첫 화면: 검색창 + 최근(또는 검색 상위) 10개."""
-    return _list_response(request, db, "home")
-
-
 @router.get("/entries", response_class=HTMLResponse)
 def all_entries(request: Request, db: Session = Depends(get_db)):
     """전체 기록: 같은 검색·필터 + 페이지 나누기."""

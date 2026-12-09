@@ -104,7 +104,7 @@ def grade_answer(db, client, settings: Settings, *, question: str, category: str
         )
     except anthropic.APIError as exc:
         raise GradeError("채점 요청이 실패했어요. 잠시 뒤 다시 해 주세요.") from exc
-    cost = record_usage(db, None, settings.agent_model, TokenUsage.from_api(resp.usage))
+    cost = record_usage(db, None, settings.agent_model, TokenUsage.from_api(resp.usage), "grade")
     if resp.stop_reason == "refusal":
         raise GradeError("이 답은 채점할 수 없어요.")
     if resp.stop_reason == "max_tokens":

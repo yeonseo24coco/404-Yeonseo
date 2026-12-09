@@ -163,7 +163,7 @@ def run_turn(
                 return
         turn_texts.extend(texts)
 
-        cost = record_usage(db, conv.id, settings.agent_model, TokenUsage.from_api(final.usage))
+        cost = record_usage(db, conv.id, settings.agent_model, TokenUsage.from_api(final.usage), "chat")
         yield {"type": "usage", "cost_usd": float(cost)}
         _append(db, conv, "assistant", [block.to_dict() for block in final.content])
 

@@ -499,3 +499,16 @@ class NewsSeen(Base):
     source_id: Mapped[int] = mapped_column(ForeignKey("news_source.id", ondelete="CASCADE"), primary_key=True)
     guid: Mapped[str] = mapped_column(String(500), primary_key=True)
     deleted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ApproachSuggestion(Base):
+    """디버니가 제안한 문제해결 방식 초안(저장 전). data: title, category, definition, when_to_use, steps, entry_ids, why."""
+
+    __tablename__ = "approach_suggestion"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    data: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    status: Mapped[str] = mapped_column(String(20), default="pending", server_default="pending")  # pending|saved|dismissed
+    approach_id: Mapped[int | None] = mapped_column(ForeignKey("approach.id", ondelete="SET NULL"), nullable=True)
+    cost_usd: Mapped[float] = mapped_column(default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

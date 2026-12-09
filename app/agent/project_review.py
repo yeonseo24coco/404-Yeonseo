@@ -151,7 +151,7 @@ def review_repo(db, client, settings: Settings, snap: RepoSnapshot, *, focus: st
         )
     except anthropic.APIError as exc:
         raise ReviewError("리뷰 요청이 실패했어요. 잠시 뒤 다시 해 주세요.") from exc
-    cost = record_usage(db, None, settings.agent_model, TokenUsage.from_api(resp.usage))
+    cost = record_usage(db, None, settings.agent_model, TokenUsage.from_api(resp.usage), "review")
     if resp.stop_reason == "refusal":
         raise ReviewError("이 저장소는 리뷰할 수 없어요.")
     if resp.stop_reason == "max_tokens":

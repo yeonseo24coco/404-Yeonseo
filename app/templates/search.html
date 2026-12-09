@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{% if q %}{{ q }} · {% endif %}찾기 · 404 Yeonseo{% endblock %}
+{% block container_class %}home-page{% endblock %}
+{% block content %}
+<form class="hm-search hm-search-top" method="get" action="/search" role="search">
+  <span class="ico" aria-hidden="true">⌕</span>
+  <input id="search-q" name="q" type="search" value="{{ q }}" autocomplete="off" autofocus placeholder="기록·영상·소식·용어·방식을 한 번에 찾기">
+  <button type="submit" class="button primary small">찾기</button>
+  <button type="button" class="button small ask" data-ask-debunny data-ask-from="#search-q">🐰 디버니에게 묻기</button>
+</form>
+
+{% if not q %}
+<p class="muted">찾을 말을 입력해 주세요.</p>
+{% elif not total %}
+<div class="st-empty">
+  <img class="mascot" src="/static/mascot.svg" alt="" width="56" height="56">
+  <p>"{{ q }}"에 해당하는 게 없어요.</p>
+  <div class="actions" style="justify-content:center">
+    <a class="button primary" href="/entries/new?title={{ q | urlencode }}">새 기록으로 남기기</a>
+    <button type="button" class="button" data-ask-debunny data-ask-from="#search-q">디버니에게 묻기 (Stack Overflow도 찾아봐요)</button>
+  </div>
+</div>
+{% else %}
+<p class="sr-total">"{{ q }}" 찾은 결과 <b>{{ total }}</b>건</p>
+{% for g in groups if g.total %}
+<section class="sr-group">
+  <h2>{{ g.label }} <span>{{ g.total }}</span>{% if g.total > g.items | length %}<a href="{{ g.href }}">더 보기 →</a>{% endif %}</h2>
+  <ul>
+    {% for it in g.items %}
+    <li>
+      <a class="t" href="{{ it.url }}" {% if it.external %}target="_blank" rel="noopener noreferrer"{% endif %}>{{ it.title_html }}</a>
+      <span class="m">{{ it.meta }}</span>
+      {% if it.snippet %}<p>{{ it.snippet }}</p>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,38 @@
+<section class="ap-suggest" id="ap-suggest">
+  <div class="ap-suggest-head">
+    <img src="/static/mascot.svg" alt="" width="40" height="40">
+    <div>
+      <b>디버니에게 방식 제안받기</b>
+      <div class="muted">기록 {{ entry_count }}개를 읽고, 여러 기록에 반복해서 나오는 문제해결 방식을 근거 기록과 함께 찾아 줘요. 저장하기 전까지는 초안이에요.</div>
+    </div>
+    <button type="button" class="button small" hx-post="/approaches/suggest" hx-target="#ap-suggest" hx-swap="outerHTML"
+            hx-indicator="#ap-suggest-busy" hx-disabled-elt="this">{% if suggestions %}다시 제안받기{% else %}🐰 제안받기{% endif %}</button>
+  </div>
+  <p class="htmx-indicator muted ap-suggest-busy" id="ap-suggest-busy">🐰 디버니가 기록을 읽는 중… (10~30초)</p>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  {% if message %}<p class="st-msg">{{ message }}</p>{% endif %}
+
+  {% if suggestions %}
+  <ul class="ap-sugs">
+    {% for s in suggestions %}
+    <li class="ap-sug">
+      <div class="top"><span class="kind">{{ CATEGORY_LABELS.get(s.data.category, s.data.category) }}</span><span class="src">디버니 초안</span></div>
+      <h3>{{ s.data.title }}</h3>
+      {% if s.data.definition %}<p class="d">{{ s.data.definition }}</p>{% endif %}
+      {% if s.data.steps %}<ol class="steps">{% for st in s.data.steps %}<li>{{ st }}</li>{% endfor %}</ol>{% endif %}
+      {% if s.data.why %}<p class="why">💡 {{ s.data.why }}</p>{% endif %}
+      <div class="evs">근거
+        {% for e in s.entries %}<a href="/entries/{{ e.id }}" title="{{ e.title }}">No.{{ '%03d' % e.id }} {{ e.title | truncate(26) }}</a>{% endfor %}
+      </div>
+      <div class="acts">
+        <form method="post" action="/approaches/suggestions/{{ s.row.id }}/save" class="inline">
+          <button type="submit" class="button primary small">저장</button></form>
+        <button type="button" class="button ghost small" hx-post="/approaches/suggestions/{{ s.row.id }}/dismiss"
+                hx-target="#ap-suggest" hx-swap="outerHTML">버리기</button>
+        <span class="muted">저장한 뒤 이름·단계를 고치고, 근거 기록마다 '누가 찾았나'를 골라 주세요.</span>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>

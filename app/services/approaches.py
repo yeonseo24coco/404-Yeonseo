@@ -184,3 +184,63 @@ def to_markdown(db: Session) -> str:
                 ]
             out += [""]
     return "\n".join(out).rstrip() + "\n"
+
+
+# ---------- 디버니 제안 ----------
+
+
+@dataclass
+class SuggestionView:
+    row: object  # ApproachSuggestion
+    entries: list[Entry]
+
+    @property
+    def data(self) -> dict:
+        return self.row.data
+
+
+def pending_suggestions(db: Session) -> list[SuggestionView]:
+    from app.models import ApproachSuggestion
+
+    rows = list(db.scalars(select(ApproachSuggestion).where(ApproachSuggestion.status == "pending")
+                           .order_by(ApproachSuggestion.id)))
+    ids = {i for r in rows for i in r.data.get("entry_ids", [])}
+    by_id = {e.id: e for e in db.scalars(select(Entry).where(Entry.id.in_(ids)))} if ids else {}
+    return [SuggestionView(r, [by_id[i] for i in r.data.get("entry_ids", []) if i in by_id]) for r in rows]
+
+
+def run_suggest(db: Session, client, settings) -> int:
+    """기록 전체로 제안을 새로 받는다. 이전에 남은 제안은 버리고 새 제안으로 바꾼다. 제안 수를 돌려준다."""
+    from app.agent.approach_suggest import suggest
+    from app.models import ApproachSuggestion
+
+    entries = list(db.scalars(select(Entry).order_by(Entry.id)))
+    existing = [a.title for a in db.scalars(select(Approach))]
+    res = suggest(db, client, settings, entries=entries, existing_titles=existing)
+    for old in db.scalars(select(ApproachSuggestion).where(ApproachSuggestion.status == "pending")):
+        old.status = "dismissed"
+    per = res.cost_usd / len(res.suggestions) if res.suggestions else 0
+    for s in res.suggestions:
+        db.add(ApproachSuggestion(data=s, cost_usd=per))
+    db.commit()
+    return len(res.suggestions)
+
+
+def save_suggestion(db: Session, row) -> Approach:
+    d = row.data
+    a = create(db, {"title": d.get("title", ""), "category": d.get("category", "build"),
+                    "definition": d.get("definition", ""), "when_to_use": d.get("when_to_use", ""),
+                    "steps": "\n".join(d.get("steps", [])), "result": "", "not_fit": ""})
+    for i in d.get("entry_ids", []):
+        try:
+            link(db, a, i)
+        except ApproachError:
+            pass  # 그사이 지운 기록
+    row.status, row.approach_id = "saved", a.id
+    db.commit()
+    return a
+
+
+def dismiss_suggestion(db: Session, row) -> None:
+    row.status = "dismissed"
+    db.commit()

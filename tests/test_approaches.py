@@ -142,3 +142,68 @@ def test_overview_shows_summary_cards(auth_client):
     detail = auth_client.get(f"/approaches?id={aid}").text
     assert "← 요약으로" in detail and "근거 기록" in detail
 
+
+
+# ---------- 디버니 제안 ----------
+
+import json as _json  # noqa: E402
+
+from app.config import get_settings  # noqa: E402
+from app.models import ApproachSuggestion  # noqa: E402
+from tests.test_study import FakeClaude  # noqa: E402
+
+
+def sugg_json(ids, **over):
+    s = {"title": "화면에서 막은 것도 서버에서 다시 검사한다", "category": "guard",
+         "definition": "버튼을 숨기는 건 막은 게 아니다.", "when_to_use": "관리자만 쓰니까라는 말이 나올 때",
+         "steps": ["API를 직접 호출해 본다", "서버에 검사를 넣는다"], "entry_ids": ids, "why": "권한 검사가 빠진 기록들", **over}
+    return s
+
+
+def test_suggest_save_and_dismiss(auth_client, db, monkeypatch):
+    monkeypatch.setattr(get_settings(), "anthropic_api_key", "test-key")
+    e1 = auth_client.post("/api/entries", json={"title": "수집 API 무인증", "status": "resolved", "cause": "공개 목록에 들어 있었다.",
+                                                "my_role": "이슈 작성·처리", "solution": "Admin 전용으로 바꿨다."}).json()["id"]
+    e2 = auth_client.post("/api/entries", json={"title": "닉네임 제한 없음", "status": "resolved"}).json()["id"]
+    e3 = auth_client.post("/api/entries", json={"title": "가격에 문자 입력", "status": "resolved"}).json()["id"]
+    make(auth_client, "이미 있는 방식")
+    reply = _json.dumps({"suggestions": [
+        sugg_json([e1, e2, e3, 9999, e1]),  # 없는 번호·중복은 버림
+        sugg_json([e1], title="근거가 하나뿐"),  # 근거 2개 미만 → 버림
+        sugg_json([e2, e3], title="이미 있는 방식"),  # 이미 있는 이름 → 버림
+        sugg_json([e2, e3], title="숫자는 실제 결과와 대조한다", category="build"),
+    ]})
+    fake = FakeClaude(reply, cost_tokens=(5000, 800))
+    monkeypatch.setattr("app.routers.agent.make_client", lambda s: fake)
+
+    page = auth_client.get("/approaches").text
+    assert "디버니에게 방식 제안받기" in page and "기록 3개" in page
+
+    res = auth_client.post("/approaches/suggest", headers=HX)
+    assert "방식 2개를 찾았어요" in res.text and res.text.count('class="ap-sug"') == 2
+    body = fake.calls[0]["messages"][0]["content"]
+    assert "<records>" in body and "my_role" in body and "이미 있는 방식" in body
+    assert fake.calls[0]["output_config"]["format"]["type"] == "json_schema"
+    rows = db.query(ApproachSuggestion).filter_by(status="pending").order_by(ApproachSuggestion.id).all()
+    assert rows[0].data["entry_ids"] == [e1, e2, e3] and rows[0].cost_usd > 0
+    assert f"No.{e1:03d}" in res.text and "디버니 초안" in res.text
+
+    # 저장 → 방식 + 근거 연결, '누가 찾았나'는 정하지 않음
+    res = auth_client.post(f"/approaches/suggestions/{rows[0].id}/save", follow_redirects=False)
+    a = db.query(Approach).filter_by(title="화면에서 막은 것도 서버에서 다시 검사한다").one()
+    assert res.headers["location"] == f"/approaches?id={a.id}"
+    assert [x.id for x in a.entries] == [e1, e2, e3] and a.step_list == ["API를 직접 호출해 본다", "서버에 검사를 넣는다"]
+    db.expire_all()
+    assert {x.discovery for x in db.query(Entry)} == {""}
+    assert auth_client.post(f"/approaches/suggestions/{rows[0].id}/save").status_code == 404  # 두 번 저장 안 됨
+
+    res = auth_client.post(f"/approaches/suggestions/{rows[1].id}/dismiss", headers=HX)
+    assert 'class="ap-sug"' not in res.text
+    assert db.query(ApproachSuggestion).filter_by(status="pending").count() == 0
+
+
+def test_suggest_errors(auth_client, db, monkeypatch):
+    monkeypatch.setattr("app.routers.agent.make_client", lambda s: None)
+    assert "API 키가 없어요" in auth_client.post("/approaches/suggest", headers=HX).text
+    monkeypatch.setattr("app.routers.agent.make_client", lambda s: FakeClaude("{}"))
+    assert "2개 이상" in auth_client.post("/approaches/suggest", headers=HX).text

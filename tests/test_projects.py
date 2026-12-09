@@ -48,9 +48,9 @@ def test_project_in_pages(auth_client):
     assert 'class="project" href="/entries?project=Blog"' in detail
     assert 'value="Blog"' in auth_client.get(url + "/edit").text
 
-    listing = auth_client.get("/").text
+    listing = auth_client.get("/entries").text
     assert '<select name="project">' in listing and "Blog (1)" in listing
-    only_blog = auth_client.get("/", params={"project": "Blog"}, headers={"HX-Request": "true"}).text
+    only_blog = auth_client.get("/entries", params={"project": "Blog"}, headers={"HX-Request": "true"}).text
     assert "폼 프로젝트" in only_blog and "기존" not in only_blog
 
 

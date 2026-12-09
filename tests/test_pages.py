@@ -95,15 +95,15 @@ def test_form_requires_title(auth_client):
 
 def test_list_and_htmx_partial(auth_client):
     auth_client.post("/api/entries", json={"title": "Connection refused 오류", "tags": ["postgres"]})
-    full = auth_client.get("/", params={"q": "refused"})
+    full = auth_client.get("/entries", params={"q": "refused"})
     assert full.status_code == 200
     assert "<html" in full.text and "<mark>refused</mark>" in full.text
 
-    partial = auth_client.get("/", params={"q": "refused"}, headers={"HX-Request": "true"})
+    partial = auth_client.get("/entries", params={"q": "refused"}, headers={"HX-Request": "true"})
     assert "<html" not in partial.text
     assert "<mark>refused</mark>" in partial.text
 
-    empty = auth_client.get("/", params={"q": "없는검색어"}, headers={"HX-Request": "true"})
+    empty = auth_client.get("/entries", params={"q": "없는검색어"}, headers={"HX-Request": "true"})
     assert "기록이 없습니다" in empty.text
 
 

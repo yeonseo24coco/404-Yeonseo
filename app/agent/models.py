@@ -47,6 +47,8 @@ class AgentUsage(Base):
     output_tokens: Mapped[int] = mapped_column(Integer, default=0)
     cache_write_tokens: Mapped[int] = mapped_column(Integer, default=0)
     cache_read_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    # 어느 기능이 쓴 토큰인지(0021): chat, grade, review, study, news, terms, note, suggest
+    feature: Mapped[str] = mapped_column(String(20), default="", server_default="")
     cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6), default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

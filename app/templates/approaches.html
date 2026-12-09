@@ -24,6 +24,7 @@
       예: 화면에서 막은 것도 서버에서 다시 검사한다 · 숫자는 실제 결과와 대조한다</p>
     <a class="button primary" href="/approaches/new">첫 방식 정의하기</a>
   </section>
+  {% include "_approach_suggest.html" %}
   {% elif overview %}
   {# 요약본: 방식마다 카드 한 장. 누르면 상세 #}
   <div class="ap-kpi-band">
@@ -35,6 +36,7 @@
     </div>
     {% if kpi.unknown %}<p class="muted">{{ kpi.unknown }}건은 아직 누가 찾았는지 안 골랐어요. 방식을 눌러 근거 기록 옆에서 고를 수 있어요.</p>{% endif %}
   </div>
+  {% include "_approach_suggest.html" %}
   {% for key, label, items in groups if items %}
   <section class="ap-sec">
     <h3>{{ label }}<span>{{ items | length }}</span></h3>

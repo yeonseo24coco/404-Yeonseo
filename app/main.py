@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from app.config import DEFAULT_JWT_SECRET, get_settings
 from app.agent import models as _agent_models  # noqa: F401  (테이블 매핑 등록)
 from app.db import SessionLocal
-from app.routers import agent, api, approaches, auth, interview, pages, project_review, resume, study
+from app.routers import agent, api, approaches, auth, home, interview, pages, project_review, resume, study
 from app.security import LoginRequired
 from app.services.study import start_scheduler
 from app.templating import BASE_DIR
@@ -36,6 +36,7 @@ app.include_router(resume.router)
 app.include_router(project_review.router)
 app.include_router(approaches.router)
 app.include_router(study.router)
+app.include_router(home.router)
 app.include_router(pages.router)
 
 if get_settings().jwt_secret == DEFAULT_JWT_SECRET:

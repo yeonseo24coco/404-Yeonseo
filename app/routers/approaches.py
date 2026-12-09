@@ -20,7 +20,10 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import Approach, Entry
+from app.agent.approach_suggest import SuggestError
+from app.config import get_settings
+from app.models import Approach, ApproachSuggestion, Entry
+from app.routers import agent as agent_router
 from app.security import require_page_user
 from app.services import approaches as ap
 from app.templating import templates
@@ -53,6 +56,7 @@ def _page(request: Request, db: Session, selected_id: int | None = None, error: 
         "self_found": ap.self_found, "star_target": ap.star_target(selected) if selected else None,
         "CATEGORY_LABELS": ap.CATEGORY_LABELS, "DISCOVERIES": ap.DISCOVERIES,
         "DISCOVERY_LABELS": ap.DISCOVERY_LABELS,
+        "suggestions": ap.pending_suggestions(db), "entry_count": db.query(Entry).count(),
     }, status_code=status_code)
 
 
@@ -184,3 +188,43 @@ def entry_unlink(request: Request, eid: int, aid: int, db: Session = Depends(get
     e = _entry_or_404(db, eid)
     ap.unlink(db, _approach_or_404(db, aid), e.id)
     return _entry_box(request, db, e)
+
+
+# ---------- 디버니 제안 ----------
+
+
+def _suggest_box(request: Request, db: Session, error: str | None = None, message: str | None = None):
+    return templates.TemplateResponse(request, "_approach_suggest.html", {
+        "suggestions": ap.pending_suggestions(db), "error": error, "message": message,
+        "CATEGORY_LABELS": ap.CATEGORY_LABELS, "entry_count": db.query(Entry).count(),
+    })
+
+
+def _suggestion_or_404(db: Session, sid: int):
+    row = db.get(ApproachSuggestion, sid)
+    if row is None or row.status != "pending":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "제안을 찾을 수 없습니다")
+    return row
+
+
+@router.post("/approaches/suggest", response_class=HTMLResponse)
+def suggest(request: Request, db: Session = Depends(get_db)):
+    settings = get_settings()
+    try:
+        n = ap.run_suggest(db, agent_router.make_client(settings), settings)
+    except SuggestError as exc:
+        return _suggest_box(request, db, error=str(exc))
+    msg = f"방식 {n}개를 찾았어요. 맞는 것만 저장하세요." if n else "새로 제안할 만한 방식을 찾지 못했어요. 기록이 더 쌓이면 다시 해 보세요."
+    return _suggest_box(request, db, message=msg)
+
+
+@router.post("/approaches/suggestions/{sid}/save")
+def save_suggestion(sid: int, db: Session = Depends(get_db)):
+    a = ap.save_suggestion(db, _suggestion_or_404(db, sid))
+    return RedirectResponse(f"/approaches?id={a.id}", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/approaches/suggestions/{sid}/dismiss", response_class=HTMLResponse)
+def dismiss_suggestion(request: Request, sid: int, db: Session = Depends(get_db)):
+    ap.dismiss_suggestion(db, _suggestion_or_404(db, sid))
+    return _suggest_box(request, db)

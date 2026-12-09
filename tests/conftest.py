@@ -50,6 +50,11 @@ def _migrated_db():
     cfg.set_main_option("sqlalchemy.url", TEST_DATABASE_URL)
     cfg.attributes["configure_logger"] = False
     command.upgrade(cfg, "head")
+    # 마이그레이션이 넣는 기본 채널·소식처는 지운다(테스트는 각자 필요한 것만 만든다)
+    engine = create_engine(TEST_DATABASE_URL)
+    with engine.begin() as conn:
+        conn.execute(text("TRUNCATE yt_channel, news_source RESTART IDENTITY CASCADE"))
+    engine.dispose()
     yield
 
 
@@ -57,7 +62,7 @@ def _migrated_db():
 def _clean_tables():
     yield
     with SessionLocal() as db:
-        db.execute(text("TRUNCATE news_seen, news_item, news_source, yt_seen, model_note, study_term, yt_run, yt_video, yt_channel, approach_entry, approach, project_review, resume_item, resume_project, resume_version, interview_question, interview_practice, interview_card, agent_image, agent_draft, agent_usage, agent_message, agent_conversation, attachment, api_token, reference_link, entry_tag, entry, tag, app_user RESTART IDENTITY CASCADE"))
+        db.execute(text("TRUNCATE approach_suggestion, news_seen, news_item, news_source, yt_seen, model_note, study_term, yt_run, yt_video, yt_channel, approach_entry, approach, project_review, resume_item, resume_project, resume_version, interview_question, interview_practice, interview_card, agent_image, agent_draft, agent_usage, agent_message, agent_conversation, attachment, api_token, reference_link, entry_tag, entry, tag, app_user RESTART IDENTITY CASCADE"))
         db.commit()
 
 

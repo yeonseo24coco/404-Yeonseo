@@ -104,3 +104,10 @@ def test_export_zip_download(auth_client):
 
 def test_export_zip_requires_login(client):
     assert client.get("/export.zip", follow_redirects=False).status_code == 303
+
+
+def test_export_link_lives_on_records_page_not_header(auth_client):
+    home = auth_client.get("/").text
+    assert 'href="/export.zip"' not in home  # 헤더에서 잘못 누르지 않게 뺐다
+    assert 'href="/export.zip"' in auth_client.get("/entries").text
+
