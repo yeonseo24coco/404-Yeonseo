@@ -194,6 +194,22 @@ class InterviewQuestion(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class ProjectReview(Base):
+    """디버니 프로젝트 리뷰 한 번(저장소, 그때의 커밋, 규칙 점검, 리뷰 결과)."""
+
+    __tablename__ = "project_review"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    repo: Mapped[str] = mapped_column(String(200))  # owner/name
+    repo_url: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    head_sha: Mapped[str] = mapped_column(String(40), default="", server_default="")
+    focus: Mapped[str] = mapped_column(String(300), default="", server_default="")  # 내 담당 영역
+    checks: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    result: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    cost_usd: Mapped[float] = mapped_column(default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class ResumeVersion(Base):
     """이력서 초안 버전(기본, 공고 맞춤 …). 개인정보 칸은 두지 않는다."""
 

@@ -752,3 +752,47 @@ textarea[data-q-answer].htmx-request { border-color: var(--accent-soft); }
 .grade-better summary { cursor: pointer; font-weight: 700; font-size: .84rem; color: var(--accent-strong); }
 .grade-better p { font-size: .86rem; line-height: 1.7; margin: .4rem 0 0; }
 [data-theme="dark"] .grade-sec q { background: #4a1f27; }
+
+/* ---------- 프로젝트 리뷰 ---------- */
+.rv-form { display: flex; gap: .5rem; margin-top: .9rem; flex-wrap: wrap; }
+.rv-form input[name=repo] { flex: 2; min-width: 260px; }
+.rv-form input[name=focus] { flex: 2; min-width: 240px; }
+.rv-loading { display: none; color: var(--accent-strong); font-weight: 600; font-size: .86rem; margin: .5rem 0 0; }
+.rv-loading.htmx-request { display: block; }
+.rv-hint { font-size: .76rem; margin: .5rem 0 0; }
+.rv-layout { display: grid; grid-template-columns: 1fr 220px; gap: 1rem; align-items: start; margin-top: 1rem; }
+.rv { background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); padding: 1.1rem 1.3rem; display: flex; flex-direction: column; gap: .9rem; }
+.rv-repo { font: 800 1.15rem var(--sans); color: var(--text-strong); }
+.rv-head .muted { font-size: .78rem; }
+.rv-summary { margin: 0; font-size: .95rem; color: var(--text-strong); }
+.rv-checks { display: flex; flex-wrap: wrap; gap: .3rem; }
+.ck { font-size: .74rem; font-weight: 600; padding: .18rem .6rem; border-radius: 999px; }
+.ck.ok { background: #e3f6ec; color: #1f7a4d; } .ck.no { background: #f3f3f6; color: #888; border: 1px dashed #c8c8d0; }
+.rv-compare { background: var(--accent-soft); border-radius: 12px; padding: .6rem .8rem; font-size: .85rem; }
+.rv-compare ul { margin: .3rem 0 .2rem; padding-left: 1rem; list-style: none; }
+.rv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; }
+.rv-sec h3 { font: 700 14px var(--pixel); margin: 0 0 .5rem; }
+.rv-sec ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .55rem; }
+.rv-sec li { background: var(--surface-2); border-radius: 12px; padding: .6rem .75rem; font-size: .86rem; }
+.rv-sec li p { margin: .25rem 0; }
+.rv-sec .sub { font-size: .8rem; color: var(--muted); }
+.rv-sec .sub.pink { color: var(--accent-strong); }
+.rv-sec.good li { border-left: 3px solid #2f9e64; } .rv-sec.bad li { border-left: 3px solid #d99a2b; }
+.rv-sec.idea li { border-left: 3px solid var(--accent); }
+.rv-idea-top { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.diff { font-size: .7rem; font-weight: 700; padding: .1rem .45rem; border-radius: 6px; background: var(--surface); }
+.diff.d하 { color: #1f7a4d; } .diff.d중 { color: #a2610b; } .diff.d상 { color: #b4233a; }
+.mine { font-size: .68rem; font-weight: 700; background: var(--accent); color: #fff; border-radius: 6px; padding: .08rem .4rem; margin-left: .3rem; }
+.ev { display: inline-block; font: 400 10px var(--pixel); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 6px; padding: .12rem .45rem; color: var(--text); text-decoration: none; word-break: break-all; }
+.ev.unverified { color: #b4233a; border-style: dashed; }
+.rv-qs li { display: flex; justify-content: space-between; align-items: center; gap: .7rem; }
+.mini.done { background: #e3f6ec; color: #1f7a4d; border-color: transparent; text-decoration: none; white-space: nowrap; }
+.rv-qs .mini { white-space: nowrap; }
+.rv-note { font-size: .76rem; margin: 0; }
+.rv-history { background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); padding: .9rem 1rem; position: sticky; top: 80px; }
+.rv-history h3 { font: 700 13px var(--pixel); margin: 0 0 .5rem; }
+.rv-history ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .2rem; }
+.rv-history a { display: flex; justify-content: space-between; gap: .4rem; padding: .35rem .5rem; border-radius: 8px; font-size: .82rem; color: var(--text); text-decoration: none; }
+.rv-history li.on a, .rv-history a:hover { background: var(--accent-soft); }
+.rv-history .repo { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 960px) { .rv-grid, .rv-layout { grid-template-columns: 1fr; } }

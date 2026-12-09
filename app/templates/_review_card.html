@@ -1,0 +1,82 @@
+{# 프로젝트 리뷰 카드 하나(r: ProjectReview, prev: 같은 저장소의 이전 리뷰) #}
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% if r %}
+{% set res = r.result %}
+{% set branch = (res.meta or {}).branch or 'main' %}
+{% macro ev(it) -%}
+  {%- set e = (it.evidence or '').strip('`') -%}
+  {%- if it.verified and it.path -%}
+    <a class="ev" href="{{ r.repo_url }}/blob/{{ branch }}/{{ it.path }}" target="_blank" rel="noopener" title="{{ it.path }}">{{ e | truncate(70) }}</a>
+  {%- elif it.verified and e -%}<span class="ev">{{ e | truncate(70) }}</span>
+  {%- else -%}<span class="ev unverified" title="근거를 저장소에서 확인하지 못했어요">근거 확인 안 됨{% if e %} · {{ e | truncate(40) }}{% endif %}</span>{%- endif -%}
+{%- endmacro %}
+<article class="rv">
+  <header class="rv-head">
+    <div>
+      <a class="rv-repo" href="{{ r.repo_url }}" target="_blank" rel="noopener">{{ r.repo }}</a>
+      <div class="muted">{{ r.created_at | kst('%Y.%m.%d %H:%M') }} 리뷰 · 커밋 {{ r.head_sha[:7] or '-' }} · 파일 {{ (res.meta or {}).files or '-' }}개
+        {% if r.focus %} · 내 담당: {{ r.focus }}{% endif %} · ${{ '%.4f' % r.cost_usd }}</div>
+    </div>
+  </header>
+  <p class="rv-summary">{{ res.summary }}</p>
+
+  <div class="rv-checks">
+    {% for k, v in r.checks.items() %}
+    <span class="ck {% if v %}ok{% else %}no{% endif %}">{% if v %}✓{% else %}✗{% endif %} {{ k }}{% if v and v is not sameas true %} · {{ v }}{% endif %}</span>
+    {% endfor %}
+  </div>
+
+  {% if prev %}
+  <div class="rv-compare">
+    <b>이전 리뷰({{ prev.created_at | kst('%m.%d') }}) 대비</b>
+    {% if res.resolved_previous %}
+      — 아쉬운 점 {{ res.resolved_previous | length }}개 해결 🎉
+      <ul>{% for t in res.resolved_previous %}<li>✓ {{ t }}</li>{% endfor %}</ul>
+    {% else %} — 해결된 것으로 보이는 아쉬운 점은 아직 없어요.{% endif %}
+    <a href="/interview/review?id={{ prev.id }}">이전 리뷰 보기</a>
+  </div>
+  {% endif %}
+
+  <div class="rv-grid">
+    <section class="rv-sec good"><h3>👍 좋은 점</h3>
+      <ul>{% for it in res.strengths %}<li><b>{{ it.title }}</b>{% if it.mine %}<span class="mine">내 담당</span>{% endif %}<p>{{ it.detail }}</p>{{ ev(it) }}</li>{% endfor %}</ul>
+    </section>
+    <section class="rv-sec bad"><h3>😅 아쉬운 점</h3>
+      <ul>{% for it in res.weaknesses %}<li><b>{{ it.title }}</b>{% if it.mine %}<span class="mine">내 담당</span>{% endif %}<p>{{ it.detail }}</p>{{ ev(it) }}</li>{% endfor %}</ul>
+    </section>
+  </div>
+
+  <section class="rv-sec idea"><h3>✨ 추가하면 좋을 것</h3>
+    <ul class="rv-ideas">
+      {% for it in res.suggestions %}
+      <li>
+        <div class="rv-idea-top"><b>{{ it.title }}</b><span class="diff d{{ it.difficulty }}">난이도 {{ it.difficulty or '-' }}</span>{% if it.mine %}<span class="mine">내 담당</span>{% endif %}</div>
+        <p>{{ it.detail }}</p>
+        {% if it.impact %}<p class="sub">효과: {{ it.impact }}</p>{% endif %}
+        {% if it.interview_point %}<p class="sub pink">🎤 면접 어필: {{ it.interview_point }}</p>{% endif %}
+        {{ ev(it) }}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="rv-sec qa"><h3>🎤 면접 예상 질문</h3>
+    <ul class="rv-qs">
+      {% for q in res.questions %}
+      <li>
+        <div><b>{{ q.question }}</b><p class="sub">{{ q.why }}</p></div>
+        {% if q.question in added %}<a class="mini done" href="/interview/questions">✓ 질문 답변 노트에 있음</a>
+        {% else %}<button type="button" class="mini pink" hx-post="/interview/review/{{ r.id }}/question" hx-vals='{"index": {{ loop.index0 }}}' hx-swap="outerHTML">질문 답변 노트에 추가</button>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  {% if res.readme %}
+  <section class="rv-sec readme"><h3>📄 README 개선</h3>
+    <ul>{% for t in res.readme %}<li>{{ t }}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+  <p class="muted rv-note">디버니는 파일 이름·README·설정 파일·커밋만 보고 판단해요(코드 전체는 보지 않음). "(추정)"이나 "근거 확인 안 됨"이 붙은 항목은 직접 확인해 주세요.</p>
+</article>
+{% endif %}

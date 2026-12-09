@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     # 디버니의 Stack Overflow 검색(Stack Exchange API, 무료). 키 없이 하루 300회, 키가 있으면 1만 회
     agent_stackoverflow: bool = True
     stackexchange_key: str = ""  # stackapps.com 에서 무료 발급(선택). 비밀값은 아님
+    # 디버니 프로젝트 리뷰: 공개 저장소는 비워도 됨(시간당 60회). 비공개 저장소는 읽기 전용 토큰 필요(비밀값)
+    github_token: str = ""
 
 
 @lru_cache
