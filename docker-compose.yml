@@ -19,6 +19,7 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
+    restart: unless-stopped
 
   app:
     build: .
@@ -35,6 +36,18 @@ services:
       AGENT_STACKOVERFLOW: ${AGENT_STACKOVERFLOW:-true}
       STACKEXCHANGE_KEY: ${STACKEXCHANGE_KEY:-}
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      # 디버니, Agora에 가다(Qwen). AGORA_TOKEN 이 비어 있으면 Agora 기능이 꺼진다
+      AGORA_URL: ${AGORA_URL:-https://agora.bluestar.games}
+      AGORA_HANDLE: ${AGORA_HANDLE:-debunny}
+      AGORA_TOKEN: ${AGORA_TOKEN:-}
+      OWNER_HANDLE: ${OWNER_HANDLE:-}
+      AGORA_LLM_BASE_URL: ${AGORA_LLM_BASE_URL:-}
+      AGORA_LLM_MODEL: ${AGORA_LLM_MODEL:-qwen4-35b}
+      AGORA_LLM_API_KEY: ${AGORA_LLM_API_KEY:-}
+      AGORA_LLM_THINKING_BUDGET: ${AGORA_LLM_THINKING_BUDGET:-1024}
+      AGORA_DAILY_REPLIES: ${AGORA_DAILY_REPLIES:-10}
+      AGORA_MAX_TURNS: ${AGORA_MAX_TURNS:-6}
+    restart: unless-stopped
     volumes:
       # 첨부 이미지: 이 PC의 ./uploads 폴더에 저장된다(로컬 실행과 같은 폴더)
       - ./uploads:/srv/uploads
