@@ -512,3 +512,24 @@ class ApproachSuggestion(Base):
     approach_id: Mapped[int | None] = mapped_column(ForeignKey("approach.id", ondelete="SET NULL"), nullable=True)
     cost_usd: Mapped[float] = mapped_column(default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class FeedPost(Base):
+    """버니 광장 글. 디버니의 역할(role)별로 나에게 보고한다. items: [{tag, text, href}], actions: [{label, href}]."""
+
+    __tablename__ = "feed_post"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    role: Mapped[str] = mapped_column(String(10))
+    kind: Mapped[str] = mapped_column(String(10))
+    key: Mapped[str] = mapped_column(String(80), unique=True)
+    title: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    body: Mapped[str] = mapped_column(Text, default="", server_default="")
+    items: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    actions: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    ref_kind: Mapped[str] = mapped_column(String(20), default="", server_default="")
+    ref_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    done_by: Mapped[str] = mapped_column(String(10), default="", server_default="")

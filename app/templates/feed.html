@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}버니 광장 · 404 Yeonseo{% endblock %}
+{% block container_class %}ap-container{% endblock %}
+{% block content %}
+{% set swap = 'hx-select=".fd-page" hx-target=".fd-page" hx-swap="outerHTML"' %}
+{% macro when(dt) -%}
+  {%- set d = dt | kst('%Y-%m-%d') -%}
+  {%- if d == today %}오늘 {{ dt | kst('%H:%M') }}{% elif d == yesterday %}어제 {{ dt | kst('%H:%M') }}{% else %}{{ dt | kst('%m/%d %H:%M') }}{% endif -%}
+{%- endmacro %}
+<div class="fd-page">
+  <div class="fd-cols">
+    <aside class="fd-side">
+      <h1>버니 광장</h1>
+      <div class="sub">디버니들이 일하고 와서<br>나한테 보고하는 곳이에요.</div>
+      {% set total_new = counts.values() | sum %}
+      <a class="fd-who {% if not who %}on{% endif %}" href="/feed">
+        <span class="fd-av r-main">🐰</span>전체<span class="n">{% if total_new %}{{ total_new }} 새 글{% endif %}</span></a>
+      {% for key, (name, icon) in roles.items() %}
+      <a class="fd-who {% if who == key %}on{% endif %}" href="/feed?who={{ key }}">
+        <span class="fd-av r-{{ key }}">{{ icon }}</span>{{ name }}
+        <span class="n">{% if counts.get(key) %}<b>{{ counts[key] }}</b>{% else %}{{ hints[key] }}{% endif %}</span></a>
+      {% endfor %}
+    </aside>
+
+    <section class="fd-main">
+      {% for p in posts %}
+      {% set name, icon = roles[p.role] %}
+      <article class="fd-post {% if p.id in unread %}unread{% endif %} {% if p.done_at %}is-done{% endif %}">
+        <div class="top">
+          <span class="fd-av r-{{ p.role }}">{{ icon }}</span>
+          <span class="name">{{ name }}</span>
+          <span class="time">{{ when(p.created_at) }}</span>
+          <span class="fd-kind k-{{ p.kind }}">{% if p.done_at %}{{ '끝냄' if p.done_by == 'me' else '저절로 끝남' }}{% else %}{{ kinds[p.kind] }}{% endif %}</span>
+        </div>
+        <div class="body">
+          {% if p.kind != 'brief' %}<b class="fd-title">{{ p.title }}</b>{% endif %}
+          <p>{{ p.body }}</p>
+          {% if p.items %}
+          <ul class="fd-list">
+            {% for it in p.items %}
+            <li><span class="tag">{{ it.tag }}</span><a href="{{ it.href }}">{{ it.text }}</a></li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+        </div>
+        {% if p.actions or p.kind != 'brief' %}
+        <div class="fd-acts">
+          {% if p.kind != 'brief' %}
+          <button type="button" class="button small {{ 'ghost' if p.done_at else 'primary' }}"
+                  hx-post="/feed/{{ p.id }}/done" hx-vals='{"who": "{{ who or '' }}"}' {{ swap | safe }}>
+            {{ '↩ 되돌리기' if p.done_at else '✓ 확인했어' }}</button>
+          {% endif %}
+          {% for a in p.actions %}
+          <a class="button ghost small" href="{{ a.href }}" {% if a.href.startswith('http') %}target="_blank" rel="noopener"{% endif %}>{{ a.label }}</a>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </article>
+      {% else %}
+      <div class="fd-empty">
+        <p>아직 보고가 없어요.</p>
+        <p class="muted">매일 아침 7시 갱신이 끝나면 디버니가 첫 브리핑을 올려요.</p>
+      </div>
+      {% endfor %}
+    </section>
+
+    <aside class="fd-rail">
+      <h3>오늘 할 일</h3>
+      <div class="fd-box">
+        {% for t in todos %}
+        {% set name, icon = roles[t.role] %}
+        <div class="fd-todo">
+          <button type="button" class="ck" title="끝냄" aria-label="끝냄"
+                  hx-post="/feed/{{ t.id }}/done" hx-vals='{"who": "{{ who or '' }}"}' {{ swap | safe }}></button>
+          <div>{{ t.title }}<small>{{ name }}</small></div>
+        </div>
+        {% endfor %}
+        {% for t in done %}
+        <div class="fd-todo done">
+          <button type="button" class="ck" title="되돌리기" aria-label="되돌리기"
+                  hx-post="/feed/{{ t.id }}/done" hx-vals='{"who": "{{ who or '' }}"}' {{ swap | safe }}></button>
+          <div>{{ t.title }}<small>{{ '내가 끝냄' if t.done_by == 'me' else '저절로 끝남' }}</small></div>
+        </div>
+        {% endfor %}
+        {% if not todos and not done %}<p class="fd-none">할 일이 없어요 🎉</p>{% endif %}
+      </div>
+
+      <h3>🪙 살림 버니의 숫자</h3>
+      <div class="fd-box">
+        <div class="fd-nums">
+          <div><div class="l">오늘 디버니 비용</div><div class="v">${{ '%.3f' % n.today }} <small>/ ${{ '%g' % n.budget }}</small></div></div>
+          <div><div class="l">이번 주</div><div class="v">${{ '%.3f' % n.week }}</div></div>
+          <div><div class="l">볼 영상</div><div class="v">{{ n.videos_todo }} <small>개</small></div></div>
+          <div><div class="l">안 읽은 소식</div><div class="v">{{ n.news_todo }} <small>건</small></div></div>
+        </div>
+      </div>
+
+      <h3>보고 규칙</h3>
+      <div class="fd-box fd-set">
+        <b>아침 브리핑</b> 매일 7시 갱신이 끝나면<br>
+        <b>확인 필요</b> 영향 큰 소식, {{ stuck_days }}일 넘게 못 푼 기록, 원인 빈 기록, 방식 제안<br>
+        <b>저절로 끝남</b> 소식을 읽거나 기록을 고치면<br>
+        <b>보관</b> 60일 지난 글은 지워요
+      </div>
+    </aside>
+  </div>
+</div>
+{% endblock %}

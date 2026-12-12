@@ -948,6 +948,7 @@ ul.ap-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-templ
 .st-btns button { font: inherit; font-size: .74rem; padding: .18rem .65rem; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--muted); font-weight: 600; cursor: var(--cursor-hover); }
 .st-btns button:hover { border-color: var(--accent); color: var(--accent); }
 .st-btns button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.st-btns button.del:hover { border-color: #d64545; color: #d64545; }
 .st-v h3 { margin: .35rem 0 .45rem; font: 800 1.02rem/1.4 var(--sans); }
 .st-v h3 a { color: var(--text-strong); text-decoration: none; }
 .st-v h3 a:hover { color: var(--accent); }
@@ -1180,3 +1181,65 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type=
   animation: cursor-spark .8s ease-out forwards; text-shadow: 0 1px 0 rgba(59, 34, 54, .25); }
 @keyframes cursor-spark { from { opacity: .95; transform: translate(-50%, -50%) scale(.6); }
   to { opacity: 0; transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% - 26px)) scale(1.1) rotate(20deg); } }
+
+/* ---------- 버니 광장 (피드) ---------- */
+.fd-cols { display: grid; grid-template-columns: 200px minmax(0, 1fr) 320px; gap: 1.3rem; align-items: start; }
+.fd-side { position: sticky; top: 1rem; }
+.fd-side h1 { font: 700 22px/1.3 var(--pixel); margin: .2rem 0 .3rem; }
+.fd-side .sub { font-size: .8rem; color: var(--muted); margin-bottom: 1rem; line-height: 1.5; }
+.fd-who { display: flex; align-items: center; gap: .55rem; padding: .5rem .65rem; border-radius: 12px; font-size: .88rem;
+  color: var(--text); font-weight: 600; text-decoration: none; }
+.fd-who:hover { background: var(--accent-soft); }
+.fd-who.on { background: var(--accent-soft); color: var(--accent-strong); }
+.fd-who .n { margin-left: auto; font-size: .72rem; color: var(--muted); font-weight: 500; }
+.fd-who .n b { background: var(--accent); color: #fff; border-radius: 99px; padding: .05rem .45rem; font-weight: 700; }
+.fd-av { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; font-size: 15px; flex: none; }
+.r-main { background: rgba(255, 111, 174, .18); } .r-study { background: rgba(42, 107, 255, .14); }
+.r-news { background: rgba(255, 181, 71, .22); } .r-note { background: rgba(47, 191, 113, .16); }
+.r-money { background: rgba(139, 124, 255, .18); }
+.fd-post { background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); padding: 1rem 1.15rem; margin-bottom: .85rem; }
+.fd-post.unread { box-shadow: var(--shadow), inset 3px 0 0 var(--accent); }
+.fd-post.is-done { opacity: .62; }
+.fd-post .top { display: flex; align-items: center; gap: .55rem; }
+.fd-post .name { font-weight: 800; color: var(--text-strong); font-size: .92rem; }
+.fd-post .time { font-size: .78rem; color: var(--muted); }
+.fd-kind { margin-left: auto; font-size: .72rem; font-weight: 700; padding: .2rem .55rem; border-radius: 999px; white-space: nowrap;
+  background: var(--accent-soft); color: var(--accent-strong); }
+.fd-kind.k-todo { background: rgba(255, 181, 71, .22); color: #9a6500; }
+.fd-kind.k-notice { background: rgba(139, 124, 255, .18); color: #5b45ff; }
+.fd-post.is-done .fd-kind { background: var(--border); color: var(--muted); }
+.fd-post .body { font-size: .93rem; line-height: 1.7; color: var(--text); margin: .5rem 0 0 2.45rem; }
+.fd-post .body p { margin: .1rem 0 0; }
+.fd-title { display: block; color: var(--text-strong); }
+.fd-list { margin: .45rem 0 0; padding: 0; list-style: none; }
+.fd-list li { padding: .32rem 0; border-top: 1px dashed var(--border); font-size: .88rem; display: flex; gap: .5rem; }
+.fd-list li:first-child { border-top: 0; }
+.fd-list .tag { font-size: .72rem; font-weight: 700; color: var(--muted); min-width: 2.4rem; padding-top: .1rem; }
+.fd-list a { color: var(--text); text-decoration: none; }
+.fd-list a:hover { color: var(--accent-strong); text-decoration: underline; }
+.fd-acts { display: flex; gap: .4rem; margin: .75rem 0 0 2.45rem; align-items: center; flex-wrap: wrap; }
+.fd-empty { background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); padding: 2rem; text-align: center; }
+.fd-empty .muted { color: var(--muted); font-size: .88rem; }
+.fd-rail h3 { font: 700 13px/1 var(--pixel); color: var(--accent-strong); margin: .2rem 0 .6rem .2rem; }
+.fd-box { background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); padding: .9rem 1rem; margin-bottom: 1rem; }
+.fd-todo { display: flex; gap: .55rem; align-items: flex-start; padding: .45rem 0; border-top: 1px dashed var(--border); font-size: .86rem; color: var(--text); }
+.fd-todo:first-child { border-top: 0; }
+.fd-todo .ck { width: 17px; height: 17px; border-radius: 5px; border: 2px solid var(--border-strong); background: transparent;
+  flex: none; margin-top: .15rem; padding: 0; cursor: var(--cursor-hover, pointer); }
+.fd-todo .ck:hover { border-color: var(--accent); }
+.fd-todo small { display: block; color: var(--muted); font-size: .74rem; }
+.fd-todo.done > div { color: var(--muted); text-decoration: line-through; }
+.fd-todo.done small { text-decoration: none; }
+.fd-todo.done .ck { background: var(--accent); border-color: var(--accent); }
+.fd-none { margin: .2rem 0; color: var(--muted); font-size: .86rem; }
+.fd-nums { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.fd-nums > div { background: var(--accent-soft); border-radius: 12px; padding: .55rem .7rem; }
+.fd-nums .l { font-size: .72rem; color: var(--muted); }
+.fd-nums .v { font-weight: 800; color: var(--text-strong); font-size: 1.05rem; }
+.fd-nums .v small { font-weight: 500; font-size: .72rem; color: var(--muted); }
+.fd-set { font-size: .8rem; color: var(--muted); line-height: 1.85; }
+.fd-set b { color: var(--text); font-weight: 600; }
+@media (max-width: 1100px) {
+  .fd-cols { grid-template-columns: 1fr; }
+  .fd-side { position: static; }
+}
