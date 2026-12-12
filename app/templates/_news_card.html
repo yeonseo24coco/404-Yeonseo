@@ -10,6 +10,8 @@
               hx-target="#n-{{ n.id }}" hx-swap="outerHTML">{% if n.status == 'read' %}✓ 읽음{% else %}읽음{% endif %}</button>
       <button type="button" class="{% if n.starred %}on{% endif %}" hx-post="/study/news/{{ n.id }}/star"
               hx-target="#n-{{ n.id }}" hx-swap="outerHTML">★ 중요</button>
+      <button type="button" class="del" title="지우기" aria-label="소식 지우기" hx-post="/study/news/{{ n.id }}/delete"
+              hx-confirm="이 소식을 지울까요? 다음 갱신 때도 다시 가져오지 않아요." hx-target="#n-{{ n.id }}" hx-swap="outerHTML">🗑 지우기</button>
     </div>
   </div>
   <h3>{% if n.url %}<a href="{{ n.url }}" target="_blank" rel="noopener noreferrer">{{ n.title }}</a>{% else %}{{ n.title }}{% endif %}</h3>

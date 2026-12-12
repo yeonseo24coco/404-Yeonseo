@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     youtube_keep_days: int = 30
     youtube_keep_watched_days: int = 90
     news_max_per_run: int = 20  # AI 소식: 한 번에 정리할 최대 글 수
+    news_keep_other: bool = False  # 기타 소식(행사·고객 사례·연구 소개 등)도 남길지. 기본은 정리 뒤 버린다
     youtube_transcript_delay: float = 2.0  # 자막 요청 사이 쉬는 시간(초)
 
 

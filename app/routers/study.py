@@ -324,6 +324,12 @@ def news_read(request: Request, nid: int, db: Session = Depends(get_db)):
     return templates.TemplateResponse(request, "_news_card.html", _news_ctx(db, n=n))
 
 
+@router.post("/study/news/{nid}/delete", response_class=HTMLResponse)
+def news_delete(nid: int, db: Session = Depends(get_db)):
+    news_svc.delete_item(db, _news_or_404(db, nid))
+    return HTMLResponse("")  # HTMX가 카드를 빈 내용으로 바꿔 화면에서 없앤다
+
+
 @router.post("/study/news/{nid}/star", response_class=HTMLResponse)
 def news_star(request: Request, nid: int, db: Session = Depends(get_db)):
     n = _news_or_404(db, nid)
