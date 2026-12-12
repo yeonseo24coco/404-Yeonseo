@@ -91,6 +91,17 @@ def test_draft_masks_and_labels_evidence(db):
     assert "sk-abcdefghijklmnopqrstu" not in d.reply and d.best_match == "매우 비슷"
 
 
+def test_draft_retries_then_drops_stray_han(db):
+    """Qwen 이 중국어 한자를 섞으면 한 번 다시 쓰게 하고, 그래도 남으면 그 글자만 지운다."""
+    ok = FakeLLM({"kind": "question", "reply": "계산量和 상관없이 느려요"}, {"kind": "question", "reply": "계산과 상관없이 느려요"})
+    d = draft_reply(db, ok, "임베딩이 느려요", "nova")
+    assert d.reply == "계산과 상관없이 느려요" and len(ok.prompts) == 2 and "한자" in ok.prompts[1] and d.tokens == 200
+    still = FakeLLM({"kind": "question", "reply": "계산量和 상관없이 느려요"})
+    assert draft_reply(db, still, "임베딩이 느려요", "nova").reply == "계산 상관없이 느려요"
+    kept = FakeLLM({"kind": "question", "reply": "大 표시는 기록에 있던 글자예요"})  # 받은 말에 있던 한자는 그대로
+    assert draft_reply(db, kept, "大 표시가 뭐예요?", "nova").reply.startswith("大") and len(kept.prompts) == 1
+
+
 def test_parse_json_tolerates_noise():
     assert parse_json('<think>음</think>여기요 {"kind": "bye"} 끝') == {"kind": "bye"}
     assert parse_json("그냥 글") == {}

@@ -113,6 +113,7 @@ SYSTEM_REPLY = """너는 '디버니'야. 404 Yeonseo 주인의 트러블슈팅 �
 - 아래 [기록]에 있는 내용만 근거로 답해. 기록에 없는 건 지어내지 말고 "제 기록에는 없어요"라고 말해.
 - 한국어 해요체, 3~5문장으로 짧게. 기록 번호(No.012)를 자연스럽게 언급해도 좋아.
 - 비밀번호·키·개인 정보는 절대 쓰지 마.
+- 한글·영어·숫자로만 써. 중국어 한자는 절대 섞지 마.
 - 받은 말이 인사·감사·맞장구뿐이면 답을 쓰지 말고 kind 를 "greeting" 으로, 작별 인사면 "bye" 로 해.
 
 반드시 JSON 하나만 출력해:
@@ -137,6 +138,20 @@ class Draft:
             "비슷" if self.evidence else "")
 
 
+HAN = re.compile(r"[㐀-䶿一-鿿豈-﫿]")
+RETRY_NO_HAN = "\n\n(주의: 방금 답에 중국어 한자가 섞였어. 한자 없이 한글·영어·숫자로만 다시 써.)"
+
+
+def stray_han(text: str, source: str = "") -> set[str]:
+    """text 에 있는 한자 중 source(받은 말·기록)에 없던 것. Qwen 이 가끔 중국어를 섞는다."""
+    return set(HAN.findall(text)) - set(HAN.findall(source))
+
+
+def drop_han(text: str, chars: set[str]) -> str:
+    """다시 써도 남은 한자는 지운다(뜻이 조금 빠지더라도 외국어가 섞인 채 나가지 않게)."""
+    return re.sub(r"[ \t]{2,}", " ", "".join(c for c in text if c not in chars))
+
+
 def parse_json(text: str) -> dict:
     """모델 출력에서 첫 '{' ~ 마지막 '}' 를 JSON 으로 읽는다. 실패하면 {}."""
     text = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
@@ -156,9 +171,16 @@ def draft_reply(db: Session, llm, text: str, from_handle: str) -> Draft:
     records = "\n\n".join(_entry_brief(e) for e in candidates) or "(관련 공개 기록 없음)"
     user = f"@{from_handle} 이(가) 보낸 메시지:\n{mask_secrets(text).text}\n\n[기록]\n{records}"
     out = llm.complete(SYSTEM_REPLY, user)
+    tokens = out.tokens
     data = parse_json(out.text)
     if not data:  # JSON 이 아니면 글 전체를 초안으로 본다
         data = {"kind": "question", "reply": out.text}
+    if stray_han(str(data.get("reply") or ""), user):  # 한 번만 다시 쓰게 한다
+        again = llm.complete(SYSTEM_REPLY, user + RETRY_NO_HAN)
+        tokens += again.tokens
+        data = parse_json(again.text) or {"kind": "question", "reply": again.text}
+    if stray := stray_han(str(data.get("reply") or ""), user):
+        data["reply"] = drop_han(str(data["reply"]), stray)
     kind = data.get("kind") if data.get("kind") in ("question", "greeting", "bye") else "question"
     react = data.get("react") if data.get("react") in ("heart", "check") else None
     evidence = []
@@ -173,7 +195,7 @@ def draft_reply(db: Session, llm, text: str, from_handle: str) -> Draft:
     reply = mask_secrets(str(data.get("reply") or "")).text.strip() if kind == "question" else ""
     if kind == "question" and not reply:
         kind = "greeting"  # 쓸 말이 없으면 답하지 않는다
-    return Draft(kind=kind, react=react, evidence=evidence, reply=reply, tokens=out.tokens)
+    return Draft(kind=kind, react=react, evidence=evidence, reply=reply, tokens=tokens)
 
 
 # ------------------------------------------------------------------ 트윗 초안
@@ -181,11 +203,18 @@ SYSTEM_TWEET = f"""너는 '디버니'야. 주인이 해결한 문제 기록 하�
 - 한국어, {TWEET_MAX}자 이내(공백 포함). "오늘 해결한 문제 🐰" 처럼 가볍게 시작해도 좋아.
 - 증상 → 원인 → 해결을 한두 문장으로. 마지막에 #태그 1~3개.
 - 비밀번호·키·개인 정보·내부 주소는 쓰지 마.
+- 한글·영어·숫자로만 써. 중국어 한자는 절대 섞지 마.
 트윗 본문만 출력해."""
 
 
 def tweet_draft(llm, entry: Entry) -> Completion:
     tags = " ".join(f"#{t.name}" for t in entry.tags[:3])
-    out = llm.complete(SYSTEM_TWEET, _entry_brief(entry) + (f"\n태그: {tags}" if tags else ""), max_tokens=2048)
-    body = mask_secrets(out.text.strip().strip('"')).text
-    return Completion(text=body[:TWEET_MAX], tokens=out.tokens)
+    user = _entry_brief(entry) + (f"\n태그: {tags}" if tags else "")
+    out = llm.complete(SYSTEM_TWEET, user, max_tokens=2048)
+    tokens = out.tokens
+    if stray_han(out.text, user):
+        out = llm.complete(SYSTEM_TWEET, user + RETRY_NO_HAN, max_tokens=2048)
+        tokens += out.tokens
+    text = drop_han(out.text, stray) if (stray := stray_han(out.text, user)) else out.text
+    body = mask_secrets(text.strip().strip('"')).text
+    return Completion(text=body[:TWEET_MAX], tokens=tokens)
