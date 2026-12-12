@@ -1,6 +1,6 @@
 """agora_message, agora_post, agora_setting: 디버니, Agora에 가다
 
-Revision ID: 0022
+Revision ID: 0023
 Revises: 0021
 Create Date: 2026-12-12
 """
@@ -9,8 +9,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB
 
-revision = "0022"
-down_revision = "0021"
+revision = "0023"
+down_revision = "0021"  # feat/bunny-feed 의 0022_feed 가 먼저 합쳐지면 "0022" 로 바꾼다
 branch_labels = None
 depends_on = None
 
