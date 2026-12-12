@@ -1,0 +1,48 @@
+# .github/workflows/deploy.yml
+# main 에 push 하면(또는 Actions 탭에서 Run workflow) 서버에 SSH 로 접속해 최신 코드로 다시 띄워요.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# 배포가 겹치지 않게 한 번에 하나씩
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          command_timeout: 20m
+          script: |
+            set -e
+            if [ ! -d ~/404-Yeonseo/.git ]; then
+              git clone https://github.com/yeonseo24coco/404-Yeonseo.git ~/404-Yeonseo
+            fi
+            cd ~/404-Yeonseo
+            # .env(JWT_SECRET 등)는 서버에만 있어요. 없으면 배포를 멈춰요
+            test -f .env || { echo "서버에 .env 가 없어요"; exit 1; }
+            git fetch origin main
+            git reset --hard origin/main
+            docker compose up -d --build
+            docker image prune -f
+            # 앱이 응답할 때까지 최대 60초 확인
+            for i in $(seq 1 30); do
+              if curl -fsS -o /dev/null http://127.0.0.1:8000/; then
+                echo "배포 완료: 앱이 응답해요"
+                docker compose ps
+                exit 0
+              fi
+              sleep 2
+            done
+            echo "앱이 60초 안에 응답하지 않았어요"
+            docker compose logs --tail 50 app
+            exit 1

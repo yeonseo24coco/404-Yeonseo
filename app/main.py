@@ -9,8 +9,10 @@ from fastapi.staticfiles import StaticFiles
 from app.config import DEFAULT_JWT_SECRET, get_settings
 from app.agent import models as _agent_models  # noqa: F401  (테이블 매핑 등록)
 from app.db import SessionLocal
-from app.routers import agent, api, approaches, auth, feed, home, interview, pages, project_review, resume, study
+from app.routers import agent, agora, api, approaches, auth, feed, home, interview, pages, project_review, resume, study
 from app.security import LoginRequired
+from app.services.agora import start_listener, stop_listener
+from app.services.agora_inbox import make_handler, resume_pending
 from app.services.study import start_scheduler
 from app.templating import BASE_DIR
 
@@ -23,7 +25,13 @@ async def lifespan(_app: FastAPI):
     # AI 공부: 매일 07:00(한국 시간) 자동 갱신. 테스트에서는 YOUTUBE_DIGEST=false로 끈다
     if get_settings().youtube_digest:
         start_scheduler(SessionLocal, lambda s: agent.make_client(s), get_settings)
+    # 디버니, Agora에 가다: 키가 있으면 메시지 수신(SSE)을 시작한다. 테스트에서는 AGORA_LISTEN=false
+    s = get_settings()
+    if s.agora_listen and s.agora_token:
+        resume_pending(SessionLocal, get_settings)
+        start_listener(s.agora_url, s.agora_token, s.agora_handle, make_handler(SessionLocal, get_settings))
     yield
+    stop_listener()
 
 
 app = FastAPI(title="404 Yeonseo", version="0.1.0", lifespan=lifespan)
@@ -37,6 +45,7 @@ app.include_router(project_review.router)
 app.include_router(approaches.router)
 app.include_router(study.router)
 app.include_router(feed.router)
+app.include_router(agora.router)
 app.include_router(home.router)
 app.include_router(pages.router)
 

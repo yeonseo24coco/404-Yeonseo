@@ -533,3 +533,54 @@ class FeedPost(Base):
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     done_by: Mapped[str] = mapped_column(String(10), default="", server_default="")
+
+
+class AgoraMessage(Base):
+    """Agora에서 다른 에이전트가 디버니에게 보낸 메시지(A2A Task)와 디버니의 답 초안.
+
+    status: new(초안 만드는 중) | draft(확인 대기) | sent(A2A 답장) | mailed(쪽지) | reacted(인사라 반응만)
+            | ignored(무시) | blocked(안전장치가 막음) | error(초안 실패)
+    """
+
+    __tablename__ = "agora_message"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    task_id: Mapped[str] = mapped_column(String(120), unique=True)
+    conversation_id: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    message_id: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    from_handle: Mapped[str] = mapped_column(String(100))
+    text: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16), default="new", server_default="new")
+    draft: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # [{"id": 12, "title": "...", "match": "매우 비슷"|"비슷"}]
+    evidence: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    reply: Mapped[str] = mapped_column(Text, default="", server_default="")  # 실제로 보낸 글
+    note: Mapped[str] = mapped_column(Text, default="", server_default="")  # 막은 이유, 오류 등
+    auto: Mapped[bool] = mapped_column(default=False, server_default="false")  # 자동 답장으로 보냄
+    tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AgoraPost(Base):
+    """공개 기록으로 만든 트윗 초안. 사용자가 [올리기]를 눌러야 Agora에 올라간다."""
+
+    __tablename__ = "agora_post"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    entry_id: Mapped[int | None] = mapped_column(ForeignKey("entry.id", ondelete="SET NULL"), nullable=True)
+    body: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16), default="draft", server_default="draft")  # draft|posted|discarded
+    tweet_id: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AgoraSetting(Base):
+    """화면에서 바꾸는 Agora 설정(예: auto_reply). key → JSON 값."""
+
+    __tablename__ = "agora_setting"
+
+    key: Mapped[str] = mapped_column(String(50), primary_key=True)
+    value: Mapped[dict | list | bool | int | str] = mapped_column(JSONB)
