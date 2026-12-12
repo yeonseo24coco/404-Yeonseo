@@ -107,17 +107,20 @@ def test_refresh_summarizes_news_and_page(auth_client, db, settings):
     sdk = db.query(NewsItem).filter_by(source_id=src.id).one()
     assert sdk.state == "ok" and sdk.ntype == "api" and sdk.summary["impact_level"] == "high" and sdk.cost_usd > 0
 
+    # 기타 소식(고객 사례, 영향 없음)은 정리한 뒤 버리고, 다음에도 다시 가져오지 않는다
+    assert db.query(NewsItem).filter_by(source_id=other.id).count() == 0
+    assert db.get(NewsSeen, (other.id, "o1")) is not None
+
     page = auth_client.get("/study/news").text
     assert "⚡ 최근 7일, 내 프로젝트에 영향 있는 변화" in page and "디버니 호출에 바로 쓸 수 있다" in page
-    assert page.count('class="nw ') + page.count('class="nw"') == 2
-    assert 'class="nw small"' in page  # 마케팅성(other, 영향 없음)은 짧게
+    assert page.count('class="nw ') + page.count('class="nw"') == 1
     assert "+ Claude Haiku 5.5" in page and 'href="/study/terms?q=effort"' in page
-    assert auth_client.get("/study/news?company=OpenAI").text.count('id="n-') == 1
+    assert auth_client.get("/study/news?company=OpenAI").text.count('id="n-') == 0
     assert auth_client.get("/study/news?ntype=api").text.count('id="n-') == 1
 
     res = auth_client.post(f"/study/news/{sdk.id}/read", headers=HX)
     assert "✓ 읽음" in res.text
-    assert auth_client.get("/study/news").text.count('id="n-') == 1
+    assert auth_client.get("/study/news").text.count('id="n-') == 0  # 안 읽은 소식만 보인다
     auth_client.post(f"/study/news/{sdk.id}/star", headers=HX)
     assert auth_client.get("/study/news?status=starred").text.count('id="n-') == 1
 
@@ -176,3 +179,46 @@ def test_duplicate_titles_and_impact_rule(db, settings):
     res = study_ai.summarize_news(db, fake, settings, company="Anthropic", source="s", kind="sdk", title="t", text="x",
                                   categories="", study_spent=0)
     assert res.data["impact_level"] == "high"
+
+
+def test_delete_news_item(auth_client, db):
+    src = source(db)
+    feeds = {src.url: rss(("g1", "지울 소식", NOW), ("g2", "남길 소식", NOW))}
+    news.collect(db, lambda url: newsfeed.parse(feeds[url]))
+    gone = db.query(NewsItem).filter_by(guid="g1").one()
+    gone.starred = True  # 중요 표시한 것도 내가 지우면 지운다
+    db.commit()
+    gid = gone.id
+
+    page = auth_client.get("/study/news?status=all").text
+    assert f'hx-post="/study/news/{gone.id}/delete"' in page and "hx-confirm" in page
+    res = auth_client.post(f"/study/news/{gone.id}/delete", headers=HX)
+    assert res.status_code == 200 and res.text == ""
+    db.expire_all()
+    assert {n.guid for n in db.query(NewsItem)} == {"g2"}
+    assert db.get(NewsSeen, (src.id, "g1")) is not None
+    assert auth_client.post(f"/study/news/{gid}/delete", headers=HX).status_code == 404
+
+    # 다음 갱신 때 다시 가져오지 않는다
+    src = db.get(NewsSource, src.id)
+    src.last_checked_at = NOW - timedelta(days=2)
+    db.commit()
+    news.collect(db, lambda url: newsfeed.parse(feeds[url]))
+    db.expire_all()
+    assert {n.guid for n in db.query(NewsItem)} == {"g2"}
+
+
+def test_minor_news_rule_and_keep_setting(auth_client, db, settings, monkeypatch):
+    assert news.is_minor({"ntype": "other", "impact_level": "none"})
+    assert news.is_minor({"ntype": "other", "impact_level": "low"})
+    assert not news.is_minor({"ntype": "other", "impact_level": "high"})  # 내 프로젝트에 직접 영향이면 남긴다
+    assert not news.is_minor({"ntype": "deprecation", "impact_level": "none"})
+
+    # 설정으로 기타 소식도 남길 수 있다(짧은 카드로 보인다)
+    monkeypatch.setattr(settings, "news_keep_other", True)
+    src = source(db, url="https://openai.com/news/rss.xml", company="OpenAI", kind="news")
+    feeds = {src.url: rss(("o1", "Customer story", NOW))}
+    fake = FakeClaude(news_json(ntype="other", points=[], impact_level="none", impact="", models=[], terms=[]))
+    st.run_digest(SessionLocal, fake, settings, fetch=lambda cid: None, transcript=lambda v: None,
+                  news_fetch=lambda url: newsfeed.parse(feeds[url]))
+    assert 'class="nw small"' in auth_client.get("/study/news").text

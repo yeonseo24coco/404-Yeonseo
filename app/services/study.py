@@ -325,10 +325,23 @@ def run_digest(session_factory, client, settings, kind: str = "manual", fetch=yo
                 run.message = f"갱신 중 오류: {type(exc).__name__}"
             run.finished_at = datetime.now(UTC)
             db.commit()
+            if kind == "daily":
+                _publish_feed(db, settings)
             db.refresh(run)
             return run
     finally:
         _run_lock.release()
+
+
+def _publish_feed(db: Session, settings) -> None:
+    """7시 갱신이 끝나면 버니 광장에 아침 브리핑과 할 일을 올린다. 실패해도 갱신은 성공으로 둔다."""
+    from app.services import feed  # feed가 이 모듈을 가져오므로 늦게 가져온다
+
+    try:
+        feed.refresh(db, settings)
+    except Exception:
+        logger.exception("버니 광장 브리핑 실패")
+        db.rollback()
 
 
 def daily_due(db: Session, settings, now: datetime | None = None) -> bool:

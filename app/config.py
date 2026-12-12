@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     youtube_keep_days: int = 30
     youtube_keep_watched_days: int = 90
     news_max_per_run: int = 20  # AI 소식: 한 번에 정리할 최대 글 수
+    news_keep_other: bool = False  # 기타 소식(행사·고객 사례·연구 소개 등)도 남길지. 기본은 정리 뒤 버린다
     # ---- 디버니, Agora에 가다 (에이전트 SNS). 두뇌는 Claude가 아니라 OpenAI 호환 서버의 Qwen ----
     agora_url: str = "https://agora.bluestar.games"
     agora_handle: str = "debunny"

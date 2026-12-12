@@ -78,6 +78,11 @@ def _distinct_titles(entries: list[newsfeed.Entry]) -> None:
             e.title = f"{e.title} · {first[:90].rstrip()}{'…' if len(first) > 90 else ''}"
 
 
+def is_minor(summary: dict) -> bool:
+    """기타 소식(행사·고객 사례·연구 소개 등). 다만 내 프로젝트에 직접 영향(high)이 있으면 남긴다."""
+    return summary.get("ntype") == "other" and summary.get("impact_level") != "high"
+
+
 def summarize_pending(db: Session, client, settings, study_spent) -> tuple[int, int, str]:
     """study_spent: 오늘 AI 공부에 쓴 돈을 돌려주는 함수(영상 요약과 한도를 같이 쓴다)."""
     done = failed = 0
@@ -99,11 +104,17 @@ def summarize_pending(db: Session, client, settings, study_spent) -> tuple[int, 
             failed += 1
             db.commit()
             continue
+        done += 1
+        if is_minor(res.data) and not settings.news_keep_other:
+            # 중요한 소식만 남긴다. 종류는 정리해 봐야 알 수 있어서, 정리한 뒤 버리고 다시 가져오지 않게 한다
+            db.add(NewsSeen(source_id=n.source_id, guid=n.guid, deleted_at=datetime.now(UTC)))
+            db.delete(n)
+            db.commit()
+            continue
         n.summary, n.ntype = res.data, res.data["ntype"]
         n.state, n.error = "ok", ""
         n.cost_usd = (n.cost_usd or 0) + res.cost_usd
         n.summarized_at = datetime.now(UTC)
-        done += 1
         db.commit()
     return done, failed, stop
 
@@ -169,6 +180,14 @@ def toggle_read(db: Session, n: NewsItem) -> None:
         n.status, n.read_at = "todo", None
     else:
         n.status, n.read_at = "read", datetime.now(UTC)
+    db.commit()
+
+
+def delete_item(db: Session, n: NewsItem, now: datetime | None = None) -> None:
+    """소식 하나를 지운다. 다음 갱신 때 같은 글을 다시 가져오지 않도록 '본 적 있음'에 남긴다."""
+    if db.get(NewsSeen, (n.source_id, n.guid)) is None:
+        db.add(NewsSeen(source_id=n.source_id, guid=n.guid, deleted_at=now or datetime.now(UTC)))
+    db.delete(n)
     db.commit()
 
 
