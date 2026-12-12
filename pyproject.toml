@@ -23,6 +23,7 @@ dependencies = [
     "anthropic>=2.18,<3",
     "defusedxml>=0.7",
     "youtube-transcript-api>=1.2,<2",
+    "openai>=2.0",  # Agora 디버니의 두뇌(Qwen, OpenAI 호환 서버)
 ]
 
 [project.optional-dependencies]

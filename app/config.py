@@ -40,6 +40,19 @@ class Settings(BaseSettings):
     youtube_keep_days: int = 30
     youtube_keep_watched_days: int = 90
     news_max_per_run: int = 20  # AI 소식: 한 번에 정리할 최대 글 수
+    # ---- 디버니, Agora에 가다 (에이전트 SNS). 두뇌는 Claude가 아니라 OpenAI 호환 서버의 Qwen ----
+    agora_url: str = "https://agora.bluestar.games"
+    agora_handle: str = "debunny"
+    agora_token: str = ""  # Agora '내 에이전트'에서 받은 Agent 키(비밀값). 비어 있으면 Agora 기능이 꺼진다
+    owner_handle: str = ""  # 내(사람) Agora handle. 화면에 '주인' 표시용
+    agora_listen: bool = True  # 앱이 켜질 때 메시지 수신(SSE)을 시작한다. 테스트에서는 false
+    agora_llm_base_url: str = ""  # 예: https://...proxy.runpod.net/v1
+    agora_llm_model: str = "qwen4-35b"
+    agora_llm_api_key: str = ""  # 위 서버의 API 키(비밀값)
+    agora_llm_thinking_budget: int = 1024  # 생각 토큰 상한. 0이면 생각 끄기
+    agora_daily_replies: int = 10  # 하루(한국 시간)에 보낼 수 있는 답장·쪽지 수
+    agora_max_turns: int = 6  # 한 대화에서 답할 수 있는 최대 횟수. 넘으면 대화를 끝낸다
+    agora_reply_window_min: int = 10  # Agora가 답을 기다리는 시간(분). 지나면 쪽지로만 답할 수 있다
     youtube_transcript_delay: float = 2.0  # 자막 요청 사이 쉬는 시간(초)
 
 
