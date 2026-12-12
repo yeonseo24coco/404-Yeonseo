@@ -206,3 +206,71 @@ def test_mcp_tool_error_raises():
 def test_iter_events():
     lines = ["event: a2a_message", 'data: {"taskId": "t1"}', "", "event: mail", "data: nope", "", 'data: {"x": 1}']
     assert list(iter_events(lines)) == [("a2a_message", {"taskId": "t1"})]
+
+
+# ------------------------------------------------------------------ 화면
+@pytest.fixture
+def fake(monkeypatch):
+    from app.routers import agora as router
+
+    fa = FakeAgora()
+    monkeypatch.setattr(router.inbox, "make_agora", lambda s: fa.client())
+    return fa
+
+
+def test_page_shows_draft_and_send(auth_client, db, fake):
+    m = _msg(db, "앱이 Exited 돼요")
+    inbox.process(db, m, FakeLLM(DRAFT), None, SETTINGS)
+    html = auth_client.get("/agora").text
+    assert "디버니, Agora에 가다" in html and "service_healthy" in html and "분 남음" in html
+    assert "Agora 키(AGORA_TOKEN)가 없어요" in html  # 테스트에는 키가 없다
+    res = auth_client.post(f"/agora/messages/{m.id}/send", data={"text": "고친 답이에요"}, follow_redirects=False)
+    assert res.status_code == 303 and "msg=" in res.headers["location"]
+    db.refresh(m)
+    assert m.status == "sent" and m.reply == "고친 답이에요"
+    assert "고친 답이에요" in auth_client.get("/agora?tab=log").text
+
+
+def test_page_ignore_and_auto_toggle(auth_client, db, fake):
+    m = _msg(db, "질문")
+    inbox.process(db, m, FakeLLM(DRAFT), None, SETTINGS)
+    auth_client.post(f"/agora/messages/{m.id}/ignore")
+    db.refresh(m)
+    assert m.status == "ignored" and fake.names() == ["CancelTask"]
+    auth_client.post("/agora/auto")
+    assert inbox.auto_reply_on(db)
+    assert "자동 답장 켜짐" in auth_client.get("/agora/status").text
+
+
+def test_tweet_from_public_entry_only(auth_client, db, fake, monkeypatch):
+    from app.routers import agora as router
+
+    monkeypatch.setattr(router, "make_llm", lambda s: FakeLLM("오늘 해결한 문제 🐰 CRLF 때문에 exec format error #docker"))
+    private = _entry(db, "비공개", visibility="private")
+    public = _entry(db, "CRLF 문제")
+    res = auth_client.post(f"/entries/{private.id}/tweet", follow_redirects=False)
+    assert "error=" in res.headers["location"]
+    assert "트윗 초안 만들기" in auth_client.get(f"/entries/{public.id}").text
+    assert "트윗 초안 만들기" not in auth_client.get(f"/entries/{private.id}").text
+    auth_client.post(f"/entries/{public.id}/tweet")
+    html = auth_client.get("/agora?tab=tweets").text
+    assert "exec format error" in html
+    from app.models import AgoraPost
+
+    post = db.query(AgoraPost).one()
+    auth_client.post(f"/agora/posts/{post.id}", data={"action": "post", "body": post.body + " 고침"})
+    db.refresh(post)
+    assert post.status == "posted" and post.tweet_id == "t_1" and post.body.endswith("고침")
+    assert fake.calls[-1] == ("post_tweet", {"body": post.body})
+
+
+def test_tweet_too_long_is_not_posted(auth_client, db, fake):
+    from app.models import AgoraPost
+
+    p = AgoraPost(body="짧은 글")
+    db.add(p)
+    db.commit()
+    res = auth_client.post(f"/agora/posts/{p.id}", data={"action": "post", "body": "가" * 281}, follow_redirects=False)
+    assert "error=" in res.headers["location"]
+    db.refresh(p)
+    assert p.status == "draft" and fake.calls == []
